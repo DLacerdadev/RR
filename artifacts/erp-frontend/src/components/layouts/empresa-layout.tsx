@@ -14,7 +14,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Package, Boxes, Tags, LogOut } from "lucide-react";
+import { LayoutDashboard, Package, Boxes, Tags, ShoppingCart, LogOut } from "lucide-react";
 
 export function EmpresaLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
@@ -38,6 +38,7 @@ export function EmpresaLayout({ children }: { children: ReactNode }) {
     { href: "/empresa/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/empresa/produtos", label: "Produtos", icon: Package },
     { href: "/empresa/estoque", label: "Estoque", icon: Boxes },
+    { href: "/empresa/pedidos", label: "Pedidos", icon: ShoppingCart },
     { href: "/empresa/categorias", label: "Categorias", icon: Tags },
   ];
 

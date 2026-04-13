@@ -9,11 +9,13 @@ import { Badge } from "@/components/ui/badge";
 import { Search, ShoppingBag, User } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
+import { useCart } from "@/hooks/use-cart";
 
 export default function LojaPagina() {
   const params = useParams();
   const slug = params.slug as string;
   const { user } = useAuth();
+  const { totalItems } = useCart();
   
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("all");
@@ -57,9 +59,16 @@ export default function LojaPagina() {
                 <Button variant="ghost" className="rounded-full">Entrar</Button>
               </Link>
             )}
-            <Button variant="outline" size="icon" className="rounded-full relative">
-              <ShoppingBag className="h-4 w-4" />
-            </Button>
+            <Link href={`/loja/${slug}/carrinho`}>
+              <Button variant="outline" size="icon" className="rounded-full relative">
+                <ShoppingBag className="h-4 w-4" />
+                {totalItems > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-primary text-white text-[10px] font-bold px-1">
+                    {totalItems}
+                  </span>
+                )}
+              </Button>
+            </Link>
           </div>
         </div>
       </header>

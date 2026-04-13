@@ -409,6 +409,173 @@ export interface UpdateClienteBody {
   currentPassword?: string;
 }
 
+export interface AddCartItemBody {
+  product_id: string;
+  /** @minimum 1 */
+  quantity: number;
+}
+
+export interface UpdateCartItemBody {
+  /** @minimum 0 */
+  quantity: number;
+}
+
+export interface CheckoutBody {
+  notes?: string | null;
+}
+
+export interface CartProductData {
+  id: string;
+  name: string;
+  price: number;
+  stockQuantity: number;
+  images: string[];
+  sku?: string | null;
+  active: boolean;
+}
+
+export interface CartItemData {
+  id: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  stockInsufficient: boolean;
+  product: CartProductData;
+}
+
+export interface CartData {
+  id: string;
+  items: CartItemData[];
+  total_items: number;
+  subtotal: number;
+}
+
+export interface CartResponse {
+  success: boolean;
+  data: CartData;
+}
+
+export type OrderItemDataProduct = {
+  images?: string[];
+} | null;
+
+export interface OrderItemData {
+  id: string;
+  productId: string;
+  productName: string;
+  productSku?: string | null;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  product?: OrderItemDataProduct;
+}
+
+export interface OrderData {
+  id: string;
+  status: string;
+  subtotal: number;
+  discount: number;
+  total: number;
+  notes?: string | null;
+  totalItems?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OrderDetailData = OrderData & {
+  items: OrderItemData[];
+  cancelledReason?: string | null;
+  cancelledAt?: string | null;
+};
+
+export type ListClienteOrdersResponseData = {
+  orders: OrderData[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+export interface ListClienteOrdersResponse {
+  success: boolean;
+  data: ListClienteOrdersResponseData;
+}
+
+export interface OrderDetailResponse {
+  success: boolean;
+  data: OrderDetailData;
+}
+
+export interface EmpresaOrderClienteData {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export type EmpresaOrderData = OrderData & {
+  cliente: EmpresaOrderClienteData;
+};
+
+export type EmpresaOrderDetailData = EmpresaOrderData & {
+  items: OrderItemData[];
+  cancelledReason?: string | null;
+  cancelledAt?: string | null;
+  paymentId?: string | null;
+  paymentMethod?: string | null;
+};
+
+export type ListEmpresaOrdersResponseData = {
+  orders: EmpresaOrderData[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+export interface ListEmpresaOrdersResponse {
+  success: boolean;
+  data: ListEmpresaOrdersResponseData;
+}
+
+export interface EmpresaOrderDetailResponse {
+  success: boolean;
+  data: EmpresaOrderDetailData;
+}
+
+export type UpdateOrderStatusBodyStatus =
+  (typeof UpdateOrderStatusBodyStatus)[keyof typeof UpdateOrderStatusBodyStatus];
+
+export const UpdateOrderStatusBodyStatus = {
+  pendente: "pendente",
+  pago: "pago",
+  em_separacao: "em_separacao",
+  enviado: "enviado",
+  entregue: "entregue",
+  cancelado: "cancelado",
+} as const;
+
+export interface UpdateOrderStatusBody {
+  status: UpdateOrderStatusBodyStatus;
+  notes?: string | null;
+  cancelled_reason?: string | null;
+}
+
+export interface OrdersSummaryPeriod {
+  total_orders: number;
+  total_revenue: number;
+}
+
+export type OrdersSummaryResponseDataByStatus = { [key: string]: number };
+
+export type OrdersSummaryResponseData = {
+  today: OrdersSummaryPeriod;
+  this_month: OrdersSummaryPeriod;
+  by_status: OrdersSummaryResponseDataByStatus;
+};
+
+export interface OrdersSummaryResponse {
+  success: boolean;
+  data: OrdersSummaryResponseData;
+}
+
 /**
  * Error response
  */
@@ -453,4 +620,19 @@ export type ListLojaProductsParams = {
   category_id?: string;
   search?: string;
   order_by?: string;
+};
+
+export type ListClienteOrdersParams = {
+  page?: number;
+  limit?: number;
+  status?: string;
+};
+
+export type ListEmpresaOrdersParams = {
+  page?: number;
+  limit?: number;
+  status?: string;
+  date_from?: string;
+  date_to?: string;
+  search?: string;
 };

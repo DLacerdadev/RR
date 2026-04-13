@@ -1,0 +1,358 @@
+Prompt — Sprint 3: Carrinho + Pedidos
+# SPRINT 3 — ERP SaaS Multi-tenant: Carrinho e Pedidos
+
+## CONTEXTO
+
+Sistema ERP SaaS multi-tenant com as seguintes sprints já concluídas:
+
+**Sprint 1 (concluída):**
+- Autenticação JWT com roles: super_admin, admin_empresa, cliente
+- Isolamento multi-tenant por tenant_id
+- Middleware: authenticate, authorize, tenantScope
+- CRUD de empresas e usuários pelo Super Admin
+
+**Sprint 2 (concluída):**
+- Tabelas: categories, products, stock_movements
+- CRUD de produtos e categorias pelo admin da empresa
+- Controle de estoque com movimentações atômicas
+- Loja pública por slug: catálogo e detalhe de produto
+- Registro e login de cliente por tenant
+
+**Sprint 3 — objetivo:**
+Implementar o fluxo completo de Carrinho → Pedido, com reserva de estoque,
+gestão de status pelo admin e acompanhamento pelo cliente.
+O pagamento (Stripe) será integrado na Sprint 4 — por ora, pedidos criados
+ficam com status `pendente` aguardando confirmação manual ou webhook futuro.
+
+---
+
+## OBJETIVO DA SPRINT 3
+
+Ao final desta sprint, o sistema deve:
+1. Cliente adiciona/remove produtos no carrinho
+2. Cliente finaliza o carrinho gerando um pedido (status: pendente)
+3. Estoque é reservado no momento da criação do pedido
+4. Admin visualiza, filtra e atualiza status dos pedidos da sua empresa
+5. Cliente acompanha seus próprios pedidos
+6. Cancelamento libera o estoque reservado automaticamente
+
+---
+
+## BANCO DE DADOS — NOVAS TABELAS
+
+### Tabela: `carts` (carrinho ativo do cliente)
+```sql
+CREATE TABLE carts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(tenant_id, user_id)   -- um carrinho ativo por cliente por empresa
+);
+
+CREATE INDEX idx_carts_user ON carts(user_id);
+CREATE INDEX idx_carts_tenant ON carts(tenant_id);
+
+Tabela: cart_items
+CREATE TABLE cart_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  cart_id UUID NOT NULL REFERENCES carts(id) ON DELETE CASCADE,
+  product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  unit_price DECIMAL(10,2) NOT NULL,   -- preço snapshot no momento da adição
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(cart_id, product_id)
+);
+
+Tabela: orders (pedidos)
+CREATE TABLE orders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id),
+  status VARCHAR(30) NOT NULL DEFAULT 'pendente'
+    CHECK (status IN ('pendente', 'pago', 'em_separacao', 'enviado', 'entregue', 'cancelado')),
+  subtotal DECIMAL(10,2) NOT NULL,
+  discount DECIMAL(10,2) NOT NULL DEFAULT 0,
+  total DECIMAL(10,2) NOT NULL,
+  notes TEXT,
+  payment_id VARCHAR(255),              -- futuro: Stripe payment_intent_id
+  payment_method VARCHAR(50),           -- futuro: 'stripe', 'pix', etc.
+  cancelled_reason TEXT,
+  cancelled_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_orders_tenant ON orders(tenant_id);
+CREATE INDEX idx_orders_user ON orders(user_id);
+CREATE INDEX idx_orders_status ON orders(tenant_id, status);
+CREATE INDEX idx_orders_created ON orders(tenant_id, created_at DESC);
+
+Tabela: order_items
+CREATE TABLE order_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  product_id UUID NOT NULL REFERENCES products(id),
+  product_name VARCHAR(255) NOT NULL,   -- snapshot do nome no momento da compra
+  product_sku VARCHAR(100),             -- snapshot do SKU
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  unit_price DECIMAL(10,2) NOT NULL,    -- snapshot do preço
+  subtotal DECIMAL(10,2) NOT NULL,      -- quantity * unit_price
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_order_items_order ON order_items(order_id);
+CREATE INDEX idx_order_items_product ON order_items(product_id);
+
+Alterar tabela stock_movements (já existente)
+-- Adicionar referência ao pedido quando movement vier de um pedido
+-- (a coluna reference_id e reference_type já existem da Sprint 2, apenas documentar o uso)
+-- reference_type = 'order', reference_id = order.id
+
+FUNCIONALIDADES A IMPLEMENTAR
+1. Módulo Cliente — Carrinho
+Todas as rotas exigem autenticação (role: cliente).
+
+GET /api/loja/cart
+
+Retorna o carrinho ativo do cliente logado
+Se não existe, cria um carrinho vazio automaticamente
+Retorna:
+{
+  "id": "uuid",
+  "items": [
+    {
+      "id": "cart_item_id",
+      "product": {
+        "id": "uuid",
+        "name": "Produto X",
+        "price": 99.90,
+        "stock_quantity": 15,
+        "images": ["url"]
+      },
+      "quantity": 2,
+      "unit_price": 99.90,
+      "subtotal": 199.80
+    }
+  ],
+  "total_items": 2,
+  "subtotal": 199.80
+}
+
+POST /api/loja/cart/items
+
+Adiciona produto ao carrinho
+Body: { product_id, quantity }
+Validações:
+Produto existe e está ativo no tenant do cliente
+Produto tem estoque suficiente (stock_quantity >= quantity)
+Se produto já existe no carrinho: soma a quantidade (não duplica)
+Quantidade total de um item não pode ultrapassar stock_quantity disponível
+Salva unit_price como snapshot do preço atual do produto
+PATCH /api/loja/cart/items/:itemId
+
+Atualiza quantidade de um item
+Body: { quantity }
+Valida estoque disponível para a nova quantidade
+Se quantity = 0, remove o item
+DELETE /api/loja/cart/items/:itemId
+
+Remove item específico do carrinho
+DELETE /api/loja/cart
+
+Limpa todos os itens do carrinho (não apaga o cart, só os itens)
+2. Módulo Cliente — Checkout (Finalizar Pedido)
+POST /api/loja/cart/checkout
+
+Autenticado (role: cliente)
+Body opcional: { notes }
+Fluxo dentro de uma TRANSACTION no banco:
+Busca carrinho com itens do cliente
+Valida que o carrinho não está vazio
+Para cada item, valida estoque disponível (re-validação no checkout)
+Cria o registro em orders com status pendente
+Cria registros em order_items com snapshot de: product_name, product_sku, unit_price, quantity, subtotal
+Para cada item, decrementa stock_quantity em products
+Para cada item, registra em stock_movements com type=saida, reference_type=order, reference_id=order.id
+Limpa os itens do carrinho (DELETE cart_items WHERE cart_id = ?)
+Commit da transaction
+Se qualquer passo falhar: ROLLBACK completo
+Retorna o pedido criado completo
+Regra de negócio crítica:
+
+O estoque é debitado no momento da criação do pedido (não no pagamento).
+Se o pedido for cancelado, o estoque é devolvido automaticamente.
+Na Sprint 4, o Stripe confirmará o pagamento via webhook e o status mudará de pendente para pago.
+
+3. Módulo Cliente — Meus Pedidos
+GET /api/loja/orders
+
+Autenticado (role: cliente)
+Lista pedidos do cliente logado, ordenados por created_at DESC
+Paginação: page, limit (padrão: 10)
+Filtro: status
+Retorna: id, status, total, total_items, created_at
+GET /api/loja/orders/:orderId
+
+Retorna detalhes completos do pedido
+Valida que o pedido pertence ao cliente logado E ao tenant correto
+Retorna: todos os campos de orders + order_items com dados do produto
+4. Módulo Admin — Gestão de Pedidos
+Todas as rotas exigem role admin_empresa + tenant isolado.
+
+GET /api/empresa/orders
+
+Lista todos os pedidos da empresa com paginação
+Filtros:
+status: pendente | pago | em_separacao | enviado | entregue | cancelado
+date_from e date_to (formato: YYYY-MM-DD)
+search: busca por order id (parcial) ou nome do cliente
+Ordenação: created_at DESC (padrão), total
+Retorna: id, status, cliente (name, email), total, total_items, created_at
+GET /api/empresa/orders/:orderId
+
+Retorna pedido completo com:
+Dados do pedido
+Lista de order_items com produto, quantidade, preços
+Dados do cliente (name, email)
+Histórico de status (timestamps das mudanças)
+PATCH /api/empresa/orders/:orderId/status
+
+Atualiza status do pedido
+Body: { status, notes? }
+Transições de status permitidas:
+pendente    → pago | cancelado
+pago        → em_separacao | cancelado
+em_separacao → enviado | cancelado
+enviado     → entregue
+entregue    → (estado final, sem transição)
+cancelado   → (estado final, sem transição)
+
+Se novo status = cancelado:
+Registrar cancelled_reason (obrigatório no body)
+Registrar cancelled_at
+Para cada order_item: devolver quantity ao stock_quantity do produto
+Para cada item: registrar stock_movements com type=entrada, reference_type=order_cancel, reference_id=order.id
+Tudo em TRANSACTION atômica
+GET /api/empresa/orders/summary
+
+Resumo de pedidos da empresa:
+{
+  "today": {
+    "total_orders": 12,
+    "total_revenue": 3420.50
+  },
+  "this_month": {
+    "total_orders": 148,
+    "total_revenue": 42800.00
+  },
+  "by_status": {
+    "pendente": 5,
+    "pago": 8,
+    "em_separacao": 3,
+    "enviado": 12,
+    "entregue": 120,
+    "cancelado": 7
+  }
+}
+
+REGRAS DE NEGÓCIO CRÍTICAS
+Snapshot de preço: unit_price salvo no cart_item e no order_item é o preço no momento da ação — se o admin mudar o preço depois, pedidos antigos não são afetados
+Estoque real-time no carrinho: Ao exibir o carrinho, sempre verificar se o estoque atual ainda comporta a quantidade — sinalizar ao cliente se não
+Transaction obrigatória no checkout: Qualquer falha reverte tudo — nunca debitar estoque sem criar o pedido ou vice-versa
+Transaction obrigatória no cancelamento: Devolver estoque e registrar movements em uma única transaction
+Isolamento multi-tenant: Cliente só vê seus pedidos no seu tenant; admin só vê pedidos do seu tenant
+Carrinho único por cliente por empresa: UNIQUE(tenant_id, user_id) na tabela carts
+order_items são imutáveis: Após criação do pedido, itens não podem ser alterados
+ESTRUTURA DE PASTAS — ADIÇÕES
+src/
+├── modules/
+│   ├── auth/          (Sprint 1)
+│   ├── admin/         (Sprint 1)
+│   ├── empresa/
+│   │   ├── categories/  (Sprint 2)
+│   │   ├── products/    (Sprint 2)
+│   │   ├── stock/       (Sprint 2)
+│   │   └── orders/      (NOVO)
+│   │       ├── orders.controller.ts
+│   │       ├── orders.service.ts
+│   │       └── orders.routes.ts
+│   └── loja/
+│       ├── catalog/     (Sprint 2)
+│       ├── cliente/     (Sprint 2)
+│       ├── cart/        (NOVO)
+│       │   ├── cart.controller.ts
+│       │   ├── cart.service.ts
+│       │   └── cart.routes.ts
+│       └── orders/      (NOVO)
+│           ├── orders.controller.ts
+│           ├── orders.service.ts
+│           └── orders.routes.ts
+
+FRONTEND — TELAS DA SPRINT 3
+Área do Cliente
+/loja/:slug/carrinho — Página do Carrinho
+
+Lista itens com imagem, nome, preço unitário, quantidade (input editável), subtotal
+Botão de remover por item e "Limpar carrinho"
+Alerta visual se algum item tiver estoque insuficiente (desabilita checkout)
+Resumo lateral: subtotal, total
+Botão "Finalizar Pedido" → chama checkout e redireciona para /loja/:slug/pedidos/:id
+Ícone de carrinho no header com badge mostrando quantidade de itens
+/loja/:slug/pedidos — Meus Pedidos
+
+Lista de pedidos com: número do pedido (id parcial), data, total, status com badge colorido
+Clique na linha vai para detalhe
+/loja/:slug/pedidos/:orderId — Detalhe do Pedido
+
+Cabeçalho: número do pedido, data, status, total
+Tabela de itens: produto, quantidade, preço unitário, subtotal
+Timeline de status (visual simples com os estados do pedido)
+Botão "Voltar para meus pedidos"
+Botão "Adicionar ao Carrinho" na tela de produto (Sprint 2 — agora funcional)
+
+Habilitado se stock_quantity > 0
+Mostra "Esgotado" se stock_quantity = 0
+Ao clicar: adiciona 1 unidade ao carrinho e atualiza badge no header
+Painel Admin da Empresa
+/empresa/pedidos — Lista de Pedidos
+
+Tabela com: ID, cliente, data, itens, total, status (badge colorido), ações
+Filtros: status, período (date picker), busca
+Cards resumo no topo: Hoje (pedidos + receita), Mês, Pedidos pendentes
+/empresa/pedidos/:orderId — Detalhe do Pedido
+
+Informações completas do pedido e cliente
+Tabela de itens com snapshots
+Select para mudar status (com opções válidas conforme máquina de estados)
+Campo de motivo de cancelamento (aparece apenas se selecionar "cancelado")
+Botão "Salvar status"
+SEED DE DADOS PARA TESTE
+Adicionar ao seed existente:
+
+2 pedidos para o cliente de teste:
+1 pedido com status pago (2 itens)
+1 pedido com status enviado (1 item)
+1 carrinho com 1 item no carrinho (não finalizado)
+CRITÉRIOS DE ACEITE DA SPRINT 3
+ Cliente adiciona, atualiza e remove itens do carrinho
+ Carrinho bloqueia adição se estoque insuficiente
+ Checkout cria pedido e debita estoque em transaction atômica
+ Se checkout falha (ex: estoque esgotou entre add e checkout), retorna erro sem debitar nada
+ Cancelamento devolve estoque com movement registrado em transaction
+ Transições de status inválidas retornam erro claro (ex: não pode ir de entregue para cancelado)
+ Cancelamento exige cancelled_reason no body
+ Cliente só vê seus próprios pedidos
+ Admin só vê pedidos do seu tenant
+ order_items guardam snapshot correto (nome, sku, preço) independente de edições futuras no produto
+ Badge do carrinho atualiza em tempo real no header
+ Botão "Adicionar ao Carrinho" desabilitado para produtos sem estoque
+PREPARAÇÃO PARA SPRINT 4 (Stripe)
+Manter estes pontos em aberto para a próxima sprint:
+
+Campo payment_id em orders já existe — será preenchido pelo Stripe webhook
+Campo payment_method em orders já existe — será preenchido como 'stripe'
+Status pendente → pago hoje pode ser feito manualmente pelo admin; na Sprint 4 será acionado automaticamente pelo webhook do Stripe
+Não remover a transição manual pendente → pago — ela servirá como fallback para o admin

@@ -787,3 +787,422 @@ export const UpdateClienteMeResponse = zod.object({
     createdAt: zod.coerce.date(),
   }),
 });
+
+/**
+ * @summary Obter carrinho ativo do cliente
+ */
+export const GetCartResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    id: zod.string(),
+    items: zod.array(
+      zod.object({
+        id: zod.string(),
+        quantity: zod.number(),
+        unitPrice: zod.number(),
+        subtotal: zod.number(),
+        stockInsufficient: zod.boolean(),
+        product: zod.object({
+          id: zod.string(),
+          name: zod.string(),
+          price: zod.number(),
+          stockQuantity: zod.number(),
+          images: zod.array(zod.string()),
+          sku: zod.string().nullish(),
+          active: zod.boolean(),
+        }),
+      }),
+    ),
+    total_items: zod.number(),
+    subtotal: zod.number(),
+  }),
+});
+
+/**
+ * @summary Limpar todos os itens do carrinho
+ */
+export const ClearCartResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    id: zod.string(),
+    items: zod.array(
+      zod.object({
+        id: zod.string(),
+        quantity: zod.number(),
+        unitPrice: zod.number(),
+        subtotal: zod.number(),
+        stockInsufficient: zod.boolean(),
+        product: zod.object({
+          id: zod.string(),
+          name: zod.string(),
+          price: zod.number(),
+          stockQuantity: zod.number(),
+          images: zod.array(zod.string()),
+          sku: zod.string().nullish(),
+          active: zod.boolean(),
+        }),
+      }),
+    ),
+    total_items: zod.number(),
+    subtotal: zod.number(),
+  }),
+});
+
+/**
+ * @summary Adicionar produto ao carrinho
+ */
+
+export const AddCartItemBody = zod.object({
+  product_id: zod.string(),
+  quantity: zod.number().min(1),
+});
+
+/**
+ * @summary Atualizar quantidade de item do carrinho
+ */
+export const UpdateCartItemParams = zod.object({
+  itemId: zod.coerce.string(),
+});
+
+export const updateCartItemBodyQuantityMin = 0;
+
+export const UpdateCartItemBody = zod.object({
+  quantity: zod.number().min(updateCartItemBodyQuantityMin),
+});
+
+export const UpdateCartItemResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    id: zod.string(),
+    items: zod.array(
+      zod.object({
+        id: zod.string(),
+        quantity: zod.number(),
+        unitPrice: zod.number(),
+        subtotal: zod.number(),
+        stockInsufficient: zod.boolean(),
+        product: zod.object({
+          id: zod.string(),
+          name: zod.string(),
+          price: zod.number(),
+          stockQuantity: zod.number(),
+          images: zod.array(zod.string()),
+          sku: zod.string().nullish(),
+          active: zod.boolean(),
+        }),
+      }),
+    ),
+    total_items: zod.number(),
+    subtotal: zod.number(),
+  }),
+});
+
+/**
+ * @summary Remover item do carrinho
+ */
+export const RemoveCartItemParams = zod.object({
+  itemId: zod.coerce.string(),
+});
+
+export const RemoveCartItemResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    id: zod.string(),
+    items: zod.array(
+      zod.object({
+        id: zod.string(),
+        quantity: zod.number(),
+        unitPrice: zod.number(),
+        subtotal: zod.number(),
+        stockInsufficient: zod.boolean(),
+        product: zod.object({
+          id: zod.string(),
+          name: zod.string(),
+          price: zod.number(),
+          stockQuantity: zod.number(),
+          images: zod.array(zod.string()),
+          sku: zod.string().nullish(),
+          active: zod.boolean(),
+        }),
+      }),
+    ),
+    total_items: zod.number(),
+    subtotal: zod.number(),
+  }),
+});
+
+/**
+ * @summary Finalizar pedido a partir do carrinho
+ */
+export const CheckoutCartBody = zod.object({
+  notes: zod.string().nullish(),
+});
+
+/**
+ * @summary Listar pedidos do cliente
+ */
+export const listClienteOrdersQueryPageDefault = 1;
+export const listClienteOrdersQueryLimitDefault = 10;
+
+export const ListClienteOrdersQueryParams = zod.object({
+  page: zod.coerce.number().default(listClienteOrdersQueryPageDefault),
+  limit: zod.coerce.number().default(listClienteOrdersQueryLimitDefault),
+  status: zod.coerce.string().optional(),
+});
+
+export const ListClienteOrdersResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    orders: zod.array(
+      zod.object({
+        id: zod.string(),
+        status: zod.string(),
+        subtotal: zod.number(),
+        discount: zod.number(),
+        total: zod.number(),
+        notes: zod.string().nullish(),
+        totalItems: zod.number().nullish(),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date(),
+      }),
+    ),
+    total: zod.number(),
+    page: zod.number(),
+    limit: zod.number(),
+  }),
+});
+
+/**
+ * @summary Detalhe de pedido do cliente
+ */
+export const GetClienteOrderParams = zod.object({
+  orderId: zod.coerce.string(),
+});
+
+export const GetClienteOrderResponse = zod.object({
+  success: zod.boolean(),
+  data: zod
+    .object({
+      id: zod.string(),
+      status: zod.string(),
+      subtotal: zod.number(),
+      discount: zod.number(),
+      total: zod.number(),
+      notes: zod.string().nullish(),
+      totalItems: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        items: zod.array(
+          zod.object({
+            id: zod.string(),
+            productId: zod.string(),
+            productName: zod.string(),
+            productSku: zod.string().nullish(),
+            quantity: zod.number(),
+            unitPrice: zod.number(),
+            subtotal: zod.number(),
+            product: zod
+              .object({
+                images: zod.array(zod.string()).optional(),
+              })
+              .nullish(),
+          }),
+        ),
+        cancelledReason: zod.string().nullish(),
+        cancelledAt: zod.coerce.date().nullish(),
+      }),
+    ),
+});
+
+/**
+ * @summary Resumo de pedidos da empresa
+ */
+export const GetEmpresaOrdersSummaryResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    today: zod.object({
+      total_orders: zod.number(),
+      total_revenue: zod.number(),
+    }),
+    this_month: zod.object({
+      total_orders: zod.number(),
+      total_revenue: zod.number(),
+    }),
+    by_status: zod.record(zod.string(), zod.number()),
+  }),
+});
+
+/**
+ * @summary Listar pedidos da empresa
+ */
+export const listEmpresaOrdersQueryPageDefault = 1;
+export const listEmpresaOrdersQueryLimitDefault = 20;
+
+export const ListEmpresaOrdersQueryParams = zod.object({
+  page: zod.coerce.number().default(listEmpresaOrdersQueryPageDefault),
+  limit: zod.coerce.number().default(listEmpresaOrdersQueryLimitDefault),
+  status: zod.coerce.string().optional(),
+  date_from: zod.date().optional(),
+  date_to: zod.date().optional(),
+  search: zod.coerce.string().optional(),
+});
+
+export const ListEmpresaOrdersResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    orders: zod.array(
+      zod
+        .object({
+          id: zod.string(),
+          status: zod.string(),
+          subtotal: zod.number(),
+          discount: zod.number(),
+          total: zod.number(),
+          notes: zod.string().nullish(),
+          totalItems: zod.number().nullish(),
+          createdAt: zod.coerce.date(),
+          updatedAt: zod.coerce.date(),
+        })
+        .and(
+          zod.object({
+            cliente: zod.object({
+              id: zod.string(),
+              name: zod.string(),
+              email: zod.string(),
+            }),
+          }),
+        ),
+    ),
+    total: zod.number(),
+    page: zod.number(),
+    limit: zod.number(),
+  }),
+});
+
+/**
+ * @summary Detalhe de pedido
+ */
+export const GetEmpresaOrderParams = zod.object({
+  orderId: zod.coerce.string(),
+});
+
+export const GetEmpresaOrderResponse = zod.object({
+  success: zod.boolean(),
+  data: zod
+    .object({
+      id: zod.string(),
+      status: zod.string(),
+      subtotal: zod.number(),
+      discount: zod.number(),
+      total: zod.number(),
+      notes: zod.string().nullish(),
+      totalItems: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        cliente: zod.object({
+          id: zod.string(),
+          name: zod.string(),
+          email: zod.string(),
+        }),
+      }),
+    )
+    .and(
+      zod.object({
+        items: zod.array(
+          zod.object({
+            id: zod.string(),
+            productId: zod.string(),
+            productName: zod.string(),
+            productSku: zod.string().nullish(),
+            quantity: zod.number(),
+            unitPrice: zod.number(),
+            subtotal: zod.number(),
+            product: zod
+              .object({
+                images: zod.array(zod.string()).optional(),
+              })
+              .nullish(),
+          }),
+        ),
+        cancelledReason: zod.string().nullish(),
+        cancelledAt: zod.coerce.date().nullish(),
+        paymentId: zod.string().nullish(),
+        paymentMethod: zod.string().nullish(),
+      }),
+    ),
+});
+
+/**
+ * @summary Atualizar status do pedido
+ */
+export const UpdateEmpresaOrderStatusParams = zod.object({
+  orderId: zod.coerce.string(),
+});
+
+export const UpdateEmpresaOrderStatusBody = zod.object({
+  status: zod.enum([
+    "pendente",
+    "pago",
+    "em_separacao",
+    "enviado",
+    "entregue",
+    "cancelado",
+  ]),
+  notes: zod.string().nullish(),
+  cancelled_reason: zod.string().nullish(),
+});
+
+export const UpdateEmpresaOrderStatusResponse = zod.object({
+  success: zod.boolean(),
+  data: zod
+    .object({
+      id: zod.string(),
+      status: zod.string(),
+      subtotal: zod.number(),
+      discount: zod.number(),
+      total: zod.number(),
+      notes: zod.string().nullish(),
+      totalItems: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        cliente: zod.object({
+          id: zod.string(),
+          name: zod.string(),
+          email: zod.string(),
+        }),
+      }),
+    )
+    .and(
+      zod.object({
+        items: zod.array(
+          zod.object({
+            id: zod.string(),
+            productId: zod.string(),
+            productName: zod.string(),
+            productSku: zod.string().nullish(),
+            quantity: zod.number(),
+            unitPrice: zod.number(),
+            subtotal: zod.number(),
+            product: zod
+              .object({
+                images: zod.array(zod.string()).optional(),
+              })
+              .nullish(),
+          }),
+        ),
+        cancelledReason: zod.string().nullish(),
+        cancelledAt: zod.coerce.date().nullish(),
+        paymentId: zod.string().nullish(),
+        paymentMethod: zod.string().nullish(),
+      }),
+    ),
+});

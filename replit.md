@@ -2,7 +2,7 @@
 
 ## Visão Geral
 
-ERP SaaS multi-tenant para empresas que vendem produtos. Sprint 1 e 2 implementadas.
+ERP SaaS multi-tenant para empresas que vendem produtos. Sprints 1, 2 e 3 implementadas.
 
 ### 3 camadas de usuários
 - **super_admin** — Gerencia todas as empresas e usuários da plataforma
@@ -73,6 +73,24 @@ ERP SaaS multi-tenant para empresas que vendem produtos. Sprint 1 e 2 implementa
 - `GET /api/loja/me` — Perfil do cliente (autenticado: cliente)
 - `PATCH /api/loja/me` — Atualizar perfil do cliente
 
+### Carrinho (cliente autenticado)
+- `GET /api/loja/cart` — Ver carrinho atual
+- `POST /api/loja/cart/items` — Adicionar item ao carrinho
+- `PATCH /api/loja/cart/items/:productId` — Atualizar quantidade
+- `DELETE /api/loja/cart/items/:productId` — Remover item
+- `DELETE /api/loja/cart` — Esvaziar carrinho
+- `POST /api/loja/cart/checkout` — Finalizar compra (transação atômica)
+
+### Pedidos — Cliente (autenticado: cliente)
+- `GET /api/loja/orders` — Meus pedidos (paginado)
+- `GET /api/loja/orders/:orderId` — Detalhe do pedido
+
+### Pedidos — Admin (admin_empresa)
+- `GET /api/empresa/orders/summary` — Resumo de pedidos (cards KPI)
+- `GET /api/empresa/orders` — Listar pedidos (filtros: status, search, date range)
+- `GET /api/empresa/orders/:orderId` — Detalhe completo do pedido
+- `PATCH /api/empresa/orders/:orderId/status` — Atualizar status (máquina de estados)
+
 ## Rotas do Frontend
 
 - `/login` — Tela de login, redireciona por role
@@ -87,10 +105,15 @@ ERP SaaS multi-tenant para empresas que vendem produtos. Sprint 1 e 2 implementa
 - `/empresa/produtos/:id/estoque` — Ajustar estoque (preview em tempo real)
 - `/empresa/estoque` — Dashboard de estoque (resumo + produtos com estoque baixo)
 - `/empresa/categorias` — CRUD de categorias
+- `/empresa/pedidos` — Gestão de pedidos (filtros, cards KPI, tabela)
+- `/empresa/pedidos/:orderId` — Detalhe + atualização de status do pedido
 - `/loja/:slug` — Loja pública da empresa (catálogo, busca, filtro)
-- `/loja/:slug/produto/:id` — Detalhe público do produto
+- `/loja/:slug/produto/:id` — Detalhe público do produto + Adicionar ao Carrinho
 - `/loja/:slug/login` — Login do cliente na loja
 - `/loja/:slug/registro` — Registro do cliente na loja
+- `/loja/:slug/carrinho` — Carrinho de compras + checkout
+- `/loja/:slug/pedidos` — Meus pedidos (histórico do cliente)
+- `/loja/:slug/pedidos/:orderId` — Detalhe do pedido + timeline de status
 
 ## Isolamento Multi-tenant
 
@@ -107,6 +130,10 @@ ERP SaaS multi-tenant para empresas que vendem produtos. Sprint 1 e 2 implementa
 - `categories` — Categorias de produtos (por tenant)
 - `products` — Produtos (por tenant, com preço DECIMAL, estoque INTEGER)
 - `stock_movements` — Histórico de movimentações de estoque (entrada/saida/ajuste)
+- `carts` — Carrinho de compras (1 por usuário+tenant, UNIQUE constraint)
+- `cart_items` — Itens do carrinho (com quantity)
+- `orders` — Pedidos finalizados (com status e máquina de estados)
+- `order_items` — Itens dos pedidos (snapshot do preço no momento da compra)
 
 ## Regras de Negócio Críticas
 
@@ -115,6 +142,10 @@ ERP SaaS multi-tenant para empresas que vendem produtos. Sprint 1 e 2 implementa
 - SKU único por tenant
 - Soft delete em categorias falha se houver produtos ativos vinculados
 - Preço armazenado como DECIMAL(10,2)
+- Checkout é ATÔMICO: reserva estoque + cria pedido + limpa carrinho (FOR UPDATE lock)
+- Máquina de estados dos pedidos: pendente→pago/cancelado, pago→em_separacao/cancelado, em_separacao→enviado/cancelado, enviado→entregue
+- Cancelamento de pedido RESTAURA estoque (stock_movements do tipo `entrada`)
+- Preço dos order_items é snapshot (não muda se produto for atualizado)
 
 ## Estrutura de Arquivos
 
@@ -189,5 +220,4 @@ artifacts/erp-frontend/src/
 
 ## Próximas Sprints
 
-- Sprint 3: Carrinho de compras e Pedidos
-- Sprint 4: Módulo Financeiro
+- Sprint 4: Módulo Financeiro (faturamento, NF-e, relatórios)
