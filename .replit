@@ -1,4 +1,4 @@
-modules = ["nodejs-24"]
+modules = ["nodejs-24", "postgresql-16"]
 
 [deployment]
 router = "application"
@@ -39,3 +39,6 @@ JWT_REFRESH_EXPIRES_IN = "7d"
 NODE_ENV = "development"
 JWT_SECRET = "P3O1fkq3kcMEOxBvLMiBtta-pyvtiSPUoBJ5noUSG59BAyxRpIWenJqQnORDSIaff2WMh2bg1t3kD7PsOP1lWw"
 JWT_REFRESH_SECRET = "VvoFjAGTXPuyzurQzpn9EXmxk_UW0IZW34gWtQRSUAskRECThajmROQ_b3I00G5g9NSC4xeCWTrPrBd3eI1wDA"
+
+[nix]
+channel = "stable-25_05"
