@@ -1,0 +1,231 @@
+# SPRINT 1 — ERP SaaS Multi-tenant: Fundação do Sistema
+
+## CONTEXTO DO PROJETO
+
+Estamos construindo um ERP SaaS multi-tenant para empresas que vendem produtos. O sistema possui 3 camadas de usuários:
+- **Super Admin**: Gerencia todas as empresas e configurações globais da plataforma
+- **Admin Empresa**: Gerencia estoque, financeiro, pedidos da sua empresa
+- **Cliente**: Navega na loja, faz compras e acompanha pedidos
+
+A Sprint 1 cobre exclusivamente a **fundação técnica**: estrutura base do backend, banco de dados, autenticação e isolamento multi-tenant.
+
+---
+
+## STACK TÉCNICA
+
+- **Backend**: Node.js com Express (ou NestJS)
+- **Banco de dados**: PostgreSQL
+- **Autenticação**: JWT (access token + refresh token)
+- **ORM**: Prisma (ou Knex como alternativa)
+- **Frontend**: React (ou Next.js)
+- **Linguagem**: TypeScript (obrigatório)
+
+---
+
+## OBJETIVO DA SPRINT 1
+
+Ao final desta sprint, o sistema deve:
+1. Ter banco de dados PostgreSQL configurado com tabelas base
+2. Permitir registro e login de usuários com JWT
+3. Ter isolamento multi-tenant por `tenant_id` em todas as tabelas
+4. Ter rotas protegidas por role (super_admin, admin_empresa, cliente)
+5. Ter CRUD básico de empresas (tenants) acessível apenas pelo Super Admin
+
+---
+
+## ESTRUTURA DO BANCO DE DADOS
+
+### Tabela: `tenants` (empresas)
+```sql
+CREATE TABLE tenants (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(255) NOT NULL,
+  slug VARCHAR(100) UNIQUE NOT NULL,
+  active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+
+Tabela: users
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID REFERENCES tenants(id) ON DELETE CASCADE,
+  name VARCHAR(255) NOT NULL,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(50) NOT NULL CHECK (role IN ('super_admin', 'admin_empresa', 'cliente')),
+  active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+
+Regra importante: tenant_id é NULL apenas para usuários com role super_admin.
+
+Seed inicial
+Criar 1 usuário Super Admin com credenciais fixas (ex: admin@erp.com / Admin@123)
+Criar 1 empresa de teste (tenant)
+Criar 1 usuário admin_empresa vinculado à empresa de teste
+FUNCIONALIDADES A IMPLEMENTAR
+1. Autenticação
+POST /api/auth/register
+
+Cria um novo usuário com role cliente
+Requer: name, email, password, tenant_id (slug da empresa)
+Valida se o tenant existe e está ativo
+Hash de senha com bcrypt (salt rounds: 12)
+Retorna: access_token (JWT, expira em 1h) + refresh_token (expira em 7d)
+POST /api/auth/login
+
+Autentica usuário por email + senha
+Retorna: access_token + refresh_token + dados do usuário (sem senha)
+POST /api/auth/refresh
+
+Recebe refresh_token
+Retorna novo access_token
+POST /api/auth/logout
+
+Invalida o refresh_token atual
+2. Middleware de Autenticação
+Criar middleware authenticate que:
+
+Lê o Bearer token do header Authorization
+Valida o JWT
+Injeta req.user = { id, email, role, tenant_id } na request
+Criar middleware authorize(...roles) que:
+
+Verifica se req.user.role está na lista de roles permitidas
+Retorna 403 se não autorizado
+3. Middleware de Isolamento Multi-tenant
+Criar middleware tenantScope que:
+
+Para rotas de empresa: injeta req.tenantId = req.user.tenant_id
+Para Super Admin: permite passar tenant_id via query param ou body
+NUNCA permite que um usuário acesse dados de outro tenant
+REGRA CRÍTICA: Toda query ao banco DEVE incluir WHERE tenant_id = ? exceto para Super Admin explicitamente.
+
+4. Módulo Super Admin — Gestão de Empresas
+Todas as rotas abaixo exigem role super_admin.
+
+GET /api/admin/tenants
+
+Lista todas as empresas com paginação (page, limit)
+Filtro opcional: active=true|false
+Retorna: id, name, slug, active, created_at, total_users (count)
+POST /api/admin/tenants
+
+Cria nova empresa
+Body: { name, slug }
+Valida: slug único, sem espaços, lowercase, máx 100 chars
+Retorna: empresa criada
+GET /api/admin/tenants/:id
+
+Retorna detalhes da empresa + lista de usuários vinculados
+PATCH /api/admin/tenants/:id
+
+Atualiza name ou active status
+Slug não pode ser alterado após criação
+DELETE /api/admin/tenants/:id
+
+Soft delete: marca active = false
+Não apaga dados do banco
+5. Módulo Super Admin — Gestão de Usuários de Empresa
+GET /api/admin/tenants/:tenantId/users
+
+Lista usuários de uma empresa específica
+POST /api/admin/tenants/:tenantId/users
+
+Cria usuário para uma empresa
+Body: { name, email, password, role } (role: admin_empresa | cliente)
+Vincula automaticamente ao tenant_id
+PATCH /api/admin/users/:userId
+
+Atualiza name, role, active de qualquer usuário
+ESTRUTURA DE PASTAS SUGERIDA
+src/
+├── config/
+│   └── database.ts
+├── middleware/
+│   ├── authenticate.ts
+│   ├── authorize.ts
+│   └── tenantScope.ts
+├── modules/
+│   ├── auth/
+│   │   ├── auth.controller.ts
+│   │   ├── auth.service.ts
+│   │   └── auth.routes.ts
+│   └── admin/
+│       ├── tenants/
+│       │   ├── tenants.controller.ts
+│       │   ├── tenants.service.ts
+│       │   └── tenants.routes.ts
+│       └── users/
+│           ├── users.controller.ts
+│           ├── users.service.ts
+│           └── users.routes.ts
+├── utils/
+│   ├── jwt.ts
+│   └── hash.ts
+├── types/
+│   └── express.d.ts   # Extende Request com user e tenantId
+└── app.ts
+
+PADRÃO DE RESPOSTA DA API
+Todas as respostas devem seguir este formato:
+
+Sucesso:
+
+{
+  "success": true,
+  "data": { ... },
+  "message": "Descrição opcional"
+}
+
+Erro:
+
+{
+  "success": false,
+  "error": "Mensagem de erro",
+  "code": "ERROR_CODE"
+}
+
+FRONTEND — TELAS DA SPRINT 1
+Criar interface simples (pode usar Tailwind CSS):
+
+Tela de Login (/login)
+Campos: email, senha
+Ao logar: redireciona por role
+super_admin → /admin/dashboard
+admin_empresa → /empresa/dashboard
+cliente → /loja
+Dashboard Super Admin (/admin/dashboard)
+Listagem de empresas em tabela
+Botão "Nova Empresa"
+Status ativo/inativo com toggle
+Link para ver usuários de cada empresa
+Formulário de Nova Empresa (/admin/empresas/nova)
+Campos: Nome, Slug
+Slug gerado automaticamente a partir do nome (editável)
+CRITÉRIOS DE ACEITE DA SPRINT 1
+ Login funciona para os 3 tipos de usuário
+ JWT válido, expiração e refresh funcionando
+ Super Admin consegue criar, listar, editar e desativar empresas
+ Super Admin consegue criar usuários vinculados a uma empresa
+ Usuário de uma empresa NÃO consegue acessar dados de outra empresa
+ Todas as rotas protegidas retornam 401 sem token e 403 com token inválido para a role
+ Senha nunca retorna nas respostas da API
+ Seed inicial cria Super Admin + 1 empresa teste + 1 admin da empresa
+VARIÁVEIS DE AMBIENTE NECESSÁRIAS
+DATABASE_URL=postgresql://user:password@localhost:5432/erp_rr
+JWT_SECRET=sua_chave_secreta_muito_longa_aqui
+JWT_REFRESH_SECRET=outra_chave_para_refresh_token
+JWT_EXPIRES_IN=1h
+JWT_REFRESH_EXPIRES_IN=7d
+PORT=3000
+NODE_ENV=development
+
+OBSERVAÇÕES FINAIS
+Priorize segurança: validação de inputs em todas as rotas, sanitização de dados
+O isolamento tenant_id é o ponto mais crítico — falha aqui compromete todo o sistema
+Não implementar nada além do escopo desta sprint (sem estoque, financeiro ou loja ainda)
+Código deve estar em TypeScript com tipagem correta
+Comentários em português onde a lógica não for auto-explicativa.
