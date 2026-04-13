@@ -167,8 +167,290 @@ export interface UpdateUserBody {
   active?: boolean;
 }
 
+export interface SuccessMessage {
+  success: boolean;
+  message: string;
+}
+
+export interface CategoryData {
+  id: string;
+  tenantId: string;
+  name: string;
+  description?: string | null;
+  active: boolean;
+  totalProducts: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CategoryResponse {
+  success: boolean;
+  data: CategoryData;
+}
+
+export interface ListCategoriesResponse {
+  success: boolean;
+  data: CategoryData[];
+}
+
+export interface CreateCategoryBody {
+  name: string;
+  description?: string;
+}
+
+export interface UpdateCategoryBody {
+  name?: string;
+  description?: string;
+  active?: boolean;
+}
+
+export type ProductSummaryCategory = {
+  id?: string | null;
+  name?: string;
+} | null;
+
+export interface ProductSummary {
+  id: string;
+  tenantId?: string;
+  categoryId?: string | null;
+  name: string;
+  sku?: string | null;
+  price: number;
+  stockQuantity: number;
+  active: boolean;
+  image?: string | null;
+  category?: ProductSummaryCategory;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ProductResponse {
+  success: boolean;
+  data: ProductSummary;
+}
+
+export type StockMovementDataType =
+  (typeof StockMovementDataType)[keyof typeof StockMovementDataType];
+
+export const StockMovementDataType = {
+  entrada: "entrada",
+  saida: "saida",
+  ajuste: "ajuste",
+} as const;
+
+export interface StockMovementData {
+  id: string;
+  tenantId: string;
+  productId: string;
+  type: StockMovementDataType;
+  quantity: number;
+  quantityBefore: number;
+  quantityAfter: number;
+  reason?: string | null;
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export type ProductDetailData = ProductSummary & {
+  description?: string | null;
+  images?: string[];
+  movements?: StockMovementData[];
+};
+
+export interface ProductDetailResponse {
+  success: boolean;
+  data: ProductDetailData;
+}
+
+export type ListProductsResponseData = {
+  products: ProductSummary[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+export interface ListProductsResponse {
+  success: boolean;
+  data: ListProductsResponseData;
+}
+
+export interface CreateProductBody {
+  name: string;
+  description?: string;
+  /** @minimum 0 */
+  price: number;
+  /** @minimum 0 */
+  stockQuantity?: number;
+  sku?: string;
+  categoryId?: string;
+  images?: string[];
+  active?: boolean;
+}
+
+export interface UpdateProductBody {
+  name?: string;
+  description?: string;
+  /** @minimum 0 */
+  price?: number;
+  sku?: string;
+  categoryId?: string | null;
+  images?: string[];
+  active?: boolean;
+}
+
+export type AdjustStockBodyType =
+  (typeof AdjustStockBodyType)[keyof typeof AdjustStockBodyType];
+
+export const AdjustStockBodyType = {
+  entrada: "entrada",
+  saida: "saida",
+  ajuste: "ajuste",
+} as const;
+
+export interface AdjustStockBody {
+  /** @minimum 1 */
+  quantity: number;
+  type: AdjustStockBodyType;
+  reason?: string;
+}
+
+export type AdjustStockResponseData = {
+  product: ProductSummary;
+  movement: StockMovementData;
+};
+
+export interface AdjustStockResponse {
+  success: boolean;
+  data: AdjustStockResponseData;
+}
+
+export interface StockSummaryData {
+  total_products: number;
+  total_active: number;
+  low_stock: number;
+  out_of_stock: number;
+  total_stock_value: number;
+}
+
+export interface StockSummaryResponse {
+  success: boolean;
+  data: StockSummaryData;
+}
+
+export type LojaProductSummaryCategory = {
+  id?: string | null;
+  name?: string;
+} | null;
+
+export interface LojaProductSummary {
+  id: string;
+  name: string;
+  price: number;
+  stockQuantity: number;
+  image?: string | null;
+  category?: LojaProductSummaryCategory;
+  createdAt?: string;
+}
+
+export type ListLojaProductsResponseData = {
+  products: LojaProductSummary[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+export interface ListLojaProductsResponse {
+  success: boolean;
+  data: ListLojaProductsResponseData;
+}
+
+export type LojaProductDetailCategory = {
+  id?: string | null;
+  name?: string;
+} | null;
+
+export interface LojaProductDetail {
+  id: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  stockQuantity: number;
+  images: string[];
+  category?: LojaProductDetailCategory;
+}
+
+export interface LojaProductDetailResponse {
+  success: boolean;
+  data: LojaProductDetail;
+}
+
+export interface LojaCategoryData {
+  id: string;
+  name: string;
+  description?: string | null;
+}
+
+export interface ListLojaCategoriesResponse {
+  success: boolean;
+  data: LojaCategoryData[];
+}
+
+export interface RegisterClienteBody {
+  name: string;
+  email: string;
+  /** @minLength 6 */
+  password: string;
+}
+
+export interface UpdateClienteBody {
+  name?: string;
+  /** @minLength 6 */
+  password?: string;
+  currentPassword?: string;
+}
+
+/**
+ * Error response
+ */
+export type ErrorRespResponse = ErrorResponse;
+
 export type ListTenantsParams = {
   page?: number;
   limit?: number;
   active?: boolean;
+};
+
+export type ListEmpresaCategoriesParams = {
+  active?: boolean;
+};
+
+export type ListEmpresaProductsParams = {
+  page?: number;
+  limit?: number;
+  category_id?: string;
+  active?: boolean;
+  search?: string;
+  order_by?: ListEmpresaProductsOrderBy;
+};
+
+export type ListEmpresaProductsOrderBy =
+  (typeof ListEmpresaProductsOrderBy)[keyof typeof ListEmpresaProductsOrderBy];
+
+export const ListEmpresaProductsOrderBy = {
+  name: "name",
+  price: "price",
+  stock_quantity: "stock_quantity",
+  created_at: "created_at",
+} as const;
+
+export type GetEmpresaLowStockParams = {
+  threshold?: number;
+};
+
+export type ListLojaProductsParams = {
+  page?: number;
+  limit?: number;
+  category_id?: string;
+  search?: string;
+  order_by?: string;
 };

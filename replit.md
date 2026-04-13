@@ -2,12 +2,12 @@
 
 ## Visão Geral
 
-ERP SaaS multi-tenant para empresas que vendem produtos. Sprint 1 implementada: fundação técnica completa.
+ERP SaaS multi-tenant para empresas que vendem produtos. Sprint 1 e 2 implementadas.
 
 ### 3 camadas de usuários
 - **super_admin** — Gerencia todas as empresas e usuários da plataforma
-- **admin_empresa** — Gerencia sua empresa (sprints futuras)
-- **cliente** — Acessa a loja (sprints futuras)
+- **admin_empresa** — Gerencia produtos, estoque e categorias da sua empresa
+- **cliente** — Acessa a loja pública de uma empresa via slug
 
 ## Stack Técnica
 
@@ -28,6 +28,7 @@ ERP SaaS multi-tenant para empresas que vendem produtos. Sprint 1 implementada: 
 
 - **Super Admin**: admin@erp.com / Admin@123
 - **Admin Empresa**: admin@empresa-teste.com / Admin@123
+- **Cliente Teste**: cliente@empresa-teste.com / Cliente@123
 - **Empresa de teste**: slug = `empresa-teste`
 
 ## Rotas da API
@@ -49,21 +50,71 @@ ERP SaaS multi-tenant para empresas que vendem produtos. Sprint 1 implementada: 
 - `POST /api/admin/tenants/:tenantId/users` — Criar usuário para empresa
 - `PATCH /api/admin/users/:userId` — Atualizar qualquer usuário
 
+### Empresa (admin_empresa only)
+- `GET /api/empresa/categories` — Listar categorias (filtro active)
+- `POST /api/empresa/categories` — Criar categoria
+- `PATCH /api/empresa/categories/:id` — Atualizar categoria
+- `DELETE /api/empresa/categories/:id` — Soft delete (falha se tiver produtos ativos)
+- `GET /api/empresa/products` — Listar produtos (paginado, filtros: category_id, active, search, order_by)
+- `POST /api/empresa/products` — Criar produto (gera stock_movement se estoque > 0)
+- `GET /api/empresa/products/:id` — Detalhe produto + histórico movimentações
+- `PATCH /api/empresa/products/:id` — Atualizar produto (não inclui estoque)
+- `DELETE /api/empresa/products/:id` — Soft delete
+- `PATCH /api/empresa/products/:id/stock` — Ajustar estoque (transaction atômica)
+- `GET /api/empresa/stock/summary` — Resumo do estoque
+- `GET /api/empresa/stock/low` — Produtos com estoque baixo (threshold configurável)
+
+### Loja Pública (sem autenticação)
+- `GET /api/loja/:tenantSlug/products` — Catálogo público (produtos ativos)
+- `GET /api/loja/:tenantSlug/products/:productId` — Detalhe público do produto
+- `GET /api/loja/:tenantSlug/categories` — Categorias ativas da loja
+- `POST /api/loja/:tenantSlug/register` — Registro de cliente
+- `POST /api/loja/:tenantSlug/login` — Login do cliente
+- `GET /api/loja/me` — Perfil do cliente (autenticado: cliente)
+- `PATCH /api/loja/me` — Atualizar perfil do cliente
+
 ## Rotas do Frontend
 
 - `/login` — Tela de login, redireciona por role
 - `/admin/dashboard` — Dashboard Super Admin
-- `/admin/empresas` — Listagem de empresas com toggle ativo/inativo
-- `/admin/empresas/nova` — Criar nova empresa (slug auto-gerado)
+- `/admin/empresas` — Listagem de empresas
+- `/admin/empresas/nova` — Criar nova empresa
 - `/admin/empresas/:id` — Detalhes da empresa + criar usuários
-- `/empresa/dashboard` — Placeholder Admin Empresa
-- `/loja` — Placeholder Cliente
+- `/empresa/dashboard` — Dashboard Admin Empresa
+- `/empresa/produtos` — Listagem de produtos com filtros e badges de estoque
+- `/empresa/produtos/novo` — Criar produto
+- `/empresa/produtos/:id/editar` — Editar produto + histórico de movimentações
+- `/empresa/produtos/:id/estoque` — Ajustar estoque (preview em tempo real)
+- `/empresa/estoque` — Dashboard de estoque (resumo + produtos com estoque baixo)
+- `/empresa/categorias` — CRUD de categorias
+- `/loja/:slug` — Loja pública da empresa (catálogo, busca, filtro)
+- `/loja/:slug/produto/:id` — Detalhe público do produto
+- `/loja/:slug/login` — Login do cliente na loja
+- `/loja/:slug/registro` — Registro do cliente na loja
 
 ## Isolamento Multi-tenant
 
 **Regra crítica**: toda query inclui `WHERE tenant_id = ?` via middleware `tenantScope`.
-- Super Admin: pode acessar qualquer tenant via query param `?tenantId=`
-- Usuários comuns: restritos ao próprio tenant_id
+- Admin Empresa: queries sempre filtradas pelo tenant_id do usuário logado
+- Loja pública: filtrada pelo slug → tenant_id do tenant
+- Super Admin: pode acessar qualquer tenant
+
+## Banco de Dados — Tabelas
+
+- `tenants` — Empresas/tenants
+- `users` — Usuários (super_admin, admin_empresa, cliente)
+- `refresh_tokens` — Tokens de refresh (revogação)
+- `categories` — Categorias de produtos (por tenant)
+- `products` — Produtos (por tenant, com preço DECIMAL, estoque INTEGER)
+- `stock_movements` — Histórico de movimentações de estoque (entrada/saida/ajuste)
+
+## Regras de Negócio Críticas
+
+- Estoque nunca negativo: CHECK constraint no banco + validação na service
+- Ajuste de estoque é ATÔMICO: usa transaction (update product + insert movement)
+- SKU único por tenant
+- Soft delete em categorias falha se houver produtos ativos vinculados
+- Preço armazenado como DECIMAL(10,2)
 
 ## Estrutura de Arquivos
 
@@ -75,54 +126,68 @@ artifacts/api-server/src/
 │   └── tenantScope.ts    # Injeta req.tenantId
 ├── routes/
 │   ├── auth/             # Registro, login, refresh, logout, /me
-│   └── admin/
-│       ├── tenants/      # CRUD de empresas
-│       └── users/        # Gestão de usuários
+│   ├── admin/            # tenants + users (super_admin)
+│   ├── empresa/          # categories + products + stock (admin_empresa)
+│   └── loja/             # catalog (público) + cliente (público)
 ├── utils/
-│   ├── jwt.ts            # Sign/verify tokens
+│   ├── jwt.ts            # signAccessToken/signRefreshToken/verify*
 │   └── hash.ts           # bcrypt hash/compare
-└── seed.ts               # Seed inicial executado no startup
+└── seed.ts               # Seed executado no startup (idempotente)
 
 lib/db/src/schema/
-├── tenants.ts            # Tabela tenants
-├── users.ts              # Tabela users (com check role)
-└── refresh_tokens.ts     # Tabela refresh_tokens (revogação)
+├── tenants.ts
+├── users.ts
+├── refresh_tokens.ts
+├── categories.ts
+├── products.ts
+└── stock_movements.ts
 
 artifacts/erp-frontend/src/
-├── hooks/useAuth.ts       # Hook de autenticação
-├── lib/api-config.ts      # Configuração do token JWT no fetch
+├── hooks/use-auth.tsx     # Estado de autenticação (síncrono via localStorage)
+├── lib/api-config.ts      # Token getter para o fetch do API client
 ├── components/
-│   ├── ProtectedRoute.tsx
-│   └── AdminLayout.tsx
+│   ├── protected-route.tsx
+│   └── layouts/
+│       ├── admin-layout.tsx   # Layout super_admin com sidebar
+│       └── empresa-layout.tsx # Layout admin_empresa com sidebar
 └── pages/
-    ├── Login.tsx
-    ├── admin/Dashboard.tsx
-    ├── admin/Empresas.tsx
-    ├── admin/NovaEmpresa.tsx
-    ├── admin/EmpresaDetail.tsx
-    ├── empresa/Dashboard.tsx
-    └── Loja.tsx
+    ├── login.tsx
+    ├── admin/            # Super Admin pages
+    ├── empresa/          # Admin Empresa pages
+    │   ├── dashboard.tsx
+    │   ├── estoque.tsx
+    │   ├── categorias.tsx
+    │   └── produtos/
+    │       ├── index.tsx
+    │       ├── novo.tsx
+    │       └── [id]/
+    │           ├── editar.tsx
+    │           └── estoque.tsx
+    └── loja/[slug]/      # Loja pública
+        ├── index.tsx
+        ├── login.tsx
+        ├── registro.tsx
+        └── produto/[id].tsx
 ```
 
 ## Key Commands
 
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
+- `pnpm --filter @workspace/api-spec run codegen` — regenerar hooks e schemas Zod
+- `pnpm --filter @workspace/db run push` — push DB schema (dev only)
+- `pnpm --filter @workspace/api-server run dev` — rodar API localmente
 
 ## Variáveis de Ambiente
 
 - `DATABASE_URL` — Connection string PostgreSQL
-- `JWT_SECRET` — Segredo para access tokens (512 bits, base64url)
-- `JWT_REFRESH_SECRET` — Segredo para refresh tokens (512 bits, base64url)
+- `JWT_SECRET` — Segredo para access tokens
+- `JWT_REFRESH_SECRET` — Segredo para refresh tokens
 - `JWT_EXPIRES_IN` — Expiração access token (padrão: 1h)
 - `JWT_REFRESH_EXPIRES_IN` — Expiração refresh token (padrão: 7d)
 - `SESSION_SECRET` — Segredo de sessão
 
 ## Próximas Sprints
 
-- Sprint 2: Módulo de Estoque
-- Sprint 3: Módulo Financeiro
-- Sprint 4: Módulo de Pedidos / Loja do Cliente
+- Sprint 3: Carrinho de compras e Pedidos
+- Sprint 4: Módulo Financeiro

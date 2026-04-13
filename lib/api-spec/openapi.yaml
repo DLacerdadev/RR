@@ -16,6 +16,16 @@ tags:
     description: Super Admin — Tenant management
   - name: admin-users
     description: Super Admin — User management
+  - name: empresa-categories
+    description: Admin Empresa — Gestão de categorias
+  - name: empresa-products
+    description: Admin Empresa — Gestão de produtos
+  - name: empresa-stock
+    description: Admin Empresa — Gestão de estoque
+  - name: loja-catalog
+    description: Loja pública — Catálogo de produtos
+  - name: loja-cliente
+    description: Loja pública — Área do cliente
 
 paths:
   /healthz:
@@ -399,12 +409,515 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  # ─── EMPRESA: CATEGORIES ─────────────────────────────────────────────────────
+
+  /empresa/categories:
+    get:
+      operationId: listEmpresaCategories
+      tags: [empresa-categories]
+      summary: Listar categorias da empresa
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: active
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Lista de categorias
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListCategoriesResponse"
+    post:
+      operationId: createEmpresaCategory
+      tags: [empresa-categories]
+      summary: Criar categoria
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryBody"
+      responses:
+        "201":
+          description: Categoria criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "400":
+          $ref: "#/components/responses/ErrorResp"
+        "409":
+          $ref: "#/components/responses/ErrorResp"
+
+  /empresa/categories/{id}:
+    patch:
+      operationId: updateEmpresaCategory
+      tags: [empresa-categories]
+      summary: Atualizar categoria
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCategoryBody"
+      responses:
+        "200":
+          description: Categoria atualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResp"
+    delete:
+      operationId: deleteEmpresaCategory
+      tags: [empresa-categories]
+      summary: Desativar categoria (soft delete)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Categoria desativada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessage"
+        "400":
+          $ref: "#/components/responses/ErrorResp"
+        "404":
+          $ref: "#/components/responses/ErrorResp"
+
+  # ─── EMPRESA: PRODUCTS ────────────────────────────────────────────────────────
+
+  /empresa/products:
+    get:
+      operationId: listEmpresaProducts
+      tags: [empresa-products]
+      summary: Listar produtos da empresa
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: category_id
+          in: query
+          schema:
+            type: string
+        - name: active
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: order_by
+          in: query
+          schema:
+            type: string
+            enum: [name, price, stock_quantity, created_at]
+      responses:
+        "200":
+          description: Lista de produtos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListProductsResponse"
+    post:
+      operationId: createEmpresaProduct
+      tags: [empresa-products]
+      summary: Criar produto
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductBody"
+      responses:
+        "201":
+          description: Produto criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "400":
+          $ref: "#/components/responses/ErrorResp"
+        "409":
+          $ref: "#/components/responses/ErrorResp"
+
+  /empresa/products/{id}:
+    get:
+      operationId: getEmpresaProduct
+      tags: [empresa-products]
+      summary: Detalhes do produto
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Produto completo com movimentações
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductDetailResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResp"
+    patch:
+      operationId: updateEmpresaProduct
+      tags: [empresa-products]
+      summary: Atualizar produto
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductBody"
+      responses:
+        "200":
+          description: Produto atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResp"
+    delete:
+      operationId: deleteEmpresaProduct
+      tags: [empresa-products]
+      summary: Desativar produto (soft delete)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Produto desativado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessage"
+        "404":
+          $ref: "#/components/responses/ErrorResp"
+
+  /empresa/products/{id}/stock:
+    patch:
+      operationId: adjustEmpresaProductStock
+      tags: [empresa-products]
+      summary: Ajustar estoque do produto
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdjustStockBody"
+      responses:
+        "200":
+          description: Estoque ajustado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustStockResponse"
+        "400":
+          $ref: "#/components/responses/ErrorResp"
+        "404":
+          $ref: "#/components/responses/ErrorResp"
+
+  # ─── EMPRESA: STOCK ───────────────────────────────────────────────────────────
+
+  /empresa/stock/summary:
+    get:
+      operationId: getEmpresaStockSummary
+      tags: [empresa-stock]
+      summary: Resumo do estoque da empresa
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Resumo de estoque
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockSummaryResponse"
+
+  /empresa/stock/low:
+    get:
+      operationId: getEmpresaLowStock
+      tags: [empresa-stock]
+      summary: Produtos com estoque baixo
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: threshold
+          in: query
+          schema:
+            type: integer
+            default: 5
+      responses:
+        "200":
+          description: Lista de produtos com estoque baixo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListProductsResponse"
+
+  # ─── LOJA: CATALOG ────────────────────────────────────────────────────────────
+
+  /loja/{tenantSlug}/products:
+    get:
+      operationId: listLojaProducts
+      tags: [loja-catalog]
+      summary: Produtos da loja (público)
+      parameters:
+        - name: tenantSlug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: category_id
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: order_by
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Lista pública de produtos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListLojaProductsResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResp"
+
+  /loja/{tenantSlug}/products/{productId}:
+    get:
+      operationId: getLojaProduct
+      tags: [loja-catalog]
+      summary: Detalhes do produto (público)
+      parameters:
+        - name: tenantSlug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Produto público
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LojaProductDetailResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResp"
+
+  /loja/{tenantSlug}/categories:
+    get:
+      operationId: listLojaCategories
+      tags: [loja-catalog]
+      summary: Categorias da loja (público)
+      parameters:
+        - name: tenantSlug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Categorias públicas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListLojaCategoriesResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResp"
+
+  # ─── LOJA: CLIENTE ────────────────────────────────────────────────────────────
+
+  /loja/{tenantSlug}/register:
+    post:
+      operationId: registerCliente
+      tags: [loja-cliente]
+      summary: Registro de cliente na loja
+      parameters:
+        - name: tenantSlug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterClienteBody"
+      responses:
+        "201":
+          description: Cliente registrado e autenticado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/ErrorResp"
+        "409":
+          $ref: "#/components/responses/ErrorResp"
+
+  /loja/{tenantSlug}/login:
+    post:
+      operationId: loginCliente
+      tags: [loja-cliente]
+      summary: Login do cliente na loja
+      parameters:
+        - name: tenantSlug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Login realizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResp"
+        "404":
+          $ref: "#/components/responses/ErrorResp"
+
+  /loja/me:
+    get:
+      operationId: getClienteMe
+      tags: [loja-cliente]
+      summary: Perfil do cliente logado
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Perfil do cliente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+    patch:
+      operationId: updateClienteMe
+      tags: [loja-cliente]
+      summary: Atualizar perfil do cliente
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClienteBody"
+      responses:
+        "200":
+          description: Perfil atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          $ref: "#/components/responses/ErrorResp"
+        "401":
+          $ref: "#/components/responses/ErrorResp"
+
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+
+  responses:
+    ErrorResp:
+      description: Error response
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
 
   schemas:
     HealthStatus:
@@ -723,3 +1236,515 @@ components:
           enum: [admin_empresa, cliente]
         active:
           type: boolean
+
+    # ─── SPRINT 2 SCHEMAS ────────────────────────────────────────────────────────
+
+    SuccessMessage:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+        - message
+
+    CategoryData:
+      type: object
+      properties:
+        id:
+          type: string
+        tenantId:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+        totalProducts:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tenantId
+        - name
+        - active
+        - totalProducts
+        - createdAt
+        - updatedAt
+
+    CategoryResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/CategoryData"
+      required:
+        - success
+        - data
+
+    ListCategoriesResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryData"
+      required:
+        - success
+        - data
+
+    CreateCategoryBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+      required:
+        - name
+
+    UpdateCategoryBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        active:
+          type: boolean
+
+    ProductSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        tenantId:
+          type: string
+        categoryId:
+          type: string
+          nullable: true
+        name:
+          type: string
+        sku:
+          type: string
+          nullable: true
+        price:
+          type: number
+        stockQuantity:
+          type: integer
+        active:
+          type: boolean
+        image:
+          type: string
+          nullable: true
+        category:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              nullable: true
+            name:
+              type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - price
+        - stockQuantity
+        - active
+        - createdAt
+
+    ProductResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/ProductSummary"
+      required:
+        - success
+        - data
+
+    StockMovementData:
+      type: object
+      properties:
+        id:
+          type: string
+        tenantId:
+          type: string
+        productId:
+          type: string
+        type:
+          type: string
+          enum: [entrada, saida, ajuste]
+        quantity:
+          type: integer
+        quantityBefore:
+          type: integer
+        quantityAfter:
+          type: integer
+        reason:
+          type: string
+          nullable: true
+        createdBy:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tenantId
+        - productId
+        - type
+        - quantity
+        - quantityBefore
+        - quantityAfter
+        - createdAt
+
+    ProductDetailData:
+      allOf:
+        - $ref: "#/components/schemas/ProductSummary"
+        - type: object
+          properties:
+            description:
+              type: string
+              nullable: true
+            images:
+              type: array
+              items:
+                type: string
+            movements:
+              type: array
+              items:
+                $ref: "#/components/schemas/StockMovementData"
+
+    ProductDetailResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/ProductDetailData"
+      required:
+        - success
+        - data
+
+    ListProductsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            products:
+              type: array
+              items:
+                $ref: "#/components/schemas/ProductSummary"
+            total:
+              type: integer
+            page:
+              type: integer
+            limit:
+              type: integer
+          required:
+            - products
+            - total
+            - page
+            - limit
+      required:
+        - success
+        - data
+
+    CreateProductBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          minimum: 0
+        stockQuantity:
+          type: integer
+          minimum: 0
+          default: 0
+        sku:
+          type: string
+        categoryId:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+          default: true
+      required:
+        - name
+        - price
+
+    UpdateProductBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          minimum: 0
+        sku:
+          type: string
+        categoryId:
+          type: string
+          nullable: true
+        images:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+
+    AdjustStockBody:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+        type:
+          type: string
+          enum: [entrada, saida, ajuste]
+        reason:
+          type: string
+      required:
+        - quantity
+        - type
+
+    AdjustStockResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            product:
+              $ref: "#/components/schemas/ProductSummary"
+            movement:
+              $ref: "#/components/schemas/StockMovementData"
+          required:
+            - product
+            - movement
+      required:
+        - success
+        - data
+
+    StockSummaryData:
+      type: object
+      properties:
+        total_products:
+          type: integer
+        total_active:
+          type: integer
+        low_stock:
+          type: integer
+        out_of_stock:
+          type: integer
+        total_stock_value:
+          type: number
+      required:
+        - total_products
+        - total_active
+        - low_stock
+        - out_of_stock
+        - total_stock_value
+
+    StockSummaryResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/StockSummaryData"
+      required:
+        - success
+        - data
+
+    LojaProductSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        price:
+          type: number
+        stockQuantity:
+          type: integer
+        image:
+          type: string
+          nullable: true
+        category:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              nullable: true
+            name:
+              type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - price
+        - stockQuantity
+
+    ListLojaProductsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            products:
+              type: array
+              items:
+                $ref: "#/components/schemas/LojaProductSummary"
+            total:
+              type: integer
+            page:
+              type: integer
+            limit:
+              type: integer
+          required:
+            - products
+            - total
+            - page
+            - limit
+      required:
+        - success
+        - data
+
+    LojaProductDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        price:
+          type: number
+        stockQuantity:
+          type: integer
+        images:
+          type: array
+          items:
+            type: string
+        category:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              nullable: true
+            name:
+              type: string
+      required:
+        - id
+        - name
+        - price
+        - stockQuantity
+        - images
+
+    LojaProductDetailResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/LojaProductDetail"
+      required:
+        - success
+        - data
+
+    LojaCategoryData:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required:
+        - id
+        - name
+
+    ListLojaCategoriesResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/LojaCategoryData"
+      required:
+        - success
+        - data
+
+    RegisterClienteBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+      required:
+        - name
+        - email
+        - password
+
+    UpdateClienteBody:
+      type: object
+      properties:
+        name:
+          type: string
+        password:
+          type: string
+          minLength: 6
+        currentPassword:
+          type: string

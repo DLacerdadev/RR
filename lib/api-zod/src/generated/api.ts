@@ -263,3 +263,527 @@ export const UpdateUserResponse = zod.object({
     createdAt: zod.coerce.date(),
   }),
 });
+
+/**
+ * @summary Listar categorias da empresa
+ */
+export const ListEmpresaCategoriesQueryParams = zod.object({
+  active: zod.coerce.boolean().optional(),
+});
+
+export const ListEmpresaCategoriesResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.array(
+    zod.object({
+      id: zod.string(),
+      tenantId: zod.string(),
+      name: zod.string(),
+      description: zod.string().nullish(),
+      active: zod.boolean(),
+      totalProducts: zod.number(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Criar categoria
+ */
+export const CreateEmpresaCategoryBody = zod.object({
+  name: zod.string(),
+  description: zod.string().optional(),
+});
+
+/**
+ * @summary Atualizar categoria
+ */
+export const UpdateEmpresaCategoryParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateEmpresaCategoryBody = zod.object({
+  name: zod.string().optional(),
+  description: zod.string().optional(),
+  active: zod.boolean().optional(),
+});
+
+export const UpdateEmpresaCategoryResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    id: zod.string(),
+    tenantId: zod.string(),
+    name: zod.string(),
+    description: zod.string().nullish(),
+    active: zod.boolean(),
+    totalProducts: zod.number(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Desativar categoria (soft delete)
+ */
+export const DeleteEmpresaCategoryParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const DeleteEmpresaCategoryResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Listar produtos da empresa
+ */
+export const listEmpresaProductsQueryPageDefault = 1;
+export const listEmpresaProductsQueryLimitDefault = 20;
+
+export const ListEmpresaProductsQueryParams = zod.object({
+  page: zod.coerce.number().default(listEmpresaProductsQueryPageDefault),
+  limit: zod.coerce.number().default(listEmpresaProductsQueryLimitDefault),
+  category_id: zod.coerce.string().optional(),
+  active: zod.coerce.boolean().optional(),
+  search: zod.coerce.string().optional(),
+  order_by: zod
+    .enum(["name", "price", "stock_quantity", "created_at"])
+    .optional(),
+});
+
+export const ListEmpresaProductsResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    products: zod.array(
+      zod.object({
+        id: zod.string(),
+        tenantId: zod.string().optional(),
+        categoryId: zod.string().nullish(),
+        name: zod.string(),
+        sku: zod.string().nullish(),
+        price: zod.number(),
+        stockQuantity: zod.number(),
+        active: zod.boolean(),
+        image: zod.string().nullish(),
+        category: zod
+          .object({
+            id: zod.string().nullish(),
+            name: zod.string().optional(),
+          })
+          .nullish(),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date().optional(),
+      }),
+    ),
+    total: zod.number(),
+    page: zod.number(),
+    limit: zod.number(),
+  }),
+});
+
+/**
+ * @summary Criar produto
+ */
+export const createEmpresaProductBodyPriceMin = 0;
+
+export const createEmpresaProductBodyStockQuantityDefault = 0;
+export const createEmpresaProductBodyStockQuantityMin = 0;
+
+export const createEmpresaProductBodyActiveDefault = true;
+
+export const CreateEmpresaProductBody = zod.object({
+  name: zod.string(),
+  description: zod.string().optional(),
+  price: zod.number().min(createEmpresaProductBodyPriceMin),
+  stockQuantity: zod
+    .number()
+    .min(createEmpresaProductBodyStockQuantityMin)
+    .default(createEmpresaProductBodyStockQuantityDefault),
+  sku: zod.string().optional(),
+  categoryId: zod.string().optional(),
+  images: zod.array(zod.string()).optional(),
+  active: zod.boolean().default(createEmpresaProductBodyActiveDefault),
+});
+
+/**
+ * @summary Detalhes do produto
+ */
+export const GetEmpresaProductParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetEmpresaProductResponse = zod.object({
+  success: zod.boolean(),
+  data: zod
+    .object({
+      id: zod.string(),
+      tenantId: zod.string().optional(),
+      categoryId: zod.string().nullish(),
+      name: zod.string(),
+      sku: zod.string().nullish(),
+      price: zod.number(),
+      stockQuantity: zod.number(),
+      active: zod.boolean(),
+      image: zod.string().nullish(),
+      category: zod
+        .object({
+          id: zod.string().nullish(),
+          name: zod.string().optional(),
+        })
+        .nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date().optional(),
+    })
+    .and(
+      zod.object({
+        description: zod.string().nullish(),
+        images: zod.array(zod.string()).optional(),
+        movements: zod
+          .array(
+            zod.object({
+              id: zod.string(),
+              tenantId: zod.string(),
+              productId: zod.string(),
+              type: zod.enum(["entrada", "saida", "ajuste"]),
+              quantity: zod.number(),
+              quantityBefore: zod.number(),
+              quantityAfter: zod.number(),
+              reason: zod.string().nullish(),
+              createdBy: zod.string().nullish(),
+              createdAt: zod.coerce.date(),
+            }),
+          )
+          .optional(),
+      }),
+    ),
+});
+
+/**
+ * @summary Atualizar produto
+ */
+export const UpdateEmpresaProductParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const updateEmpresaProductBodyPriceMin = 0;
+
+export const UpdateEmpresaProductBody = zod.object({
+  name: zod.string().optional(),
+  description: zod.string().optional(),
+  price: zod.number().min(updateEmpresaProductBodyPriceMin).optional(),
+  sku: zod.string().optional(),
+  categoryId: zod.string().nullish(),
+  images: zod.array(zod.string()).optional(),
+  active: zod.boolean().optional(),
+});
+
+export const UpdateEmpresaProductResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    id: zod.string(),
+    tenantId: zod.string().optional(),
+    categoryId: zod.string().nullish(),
+    name: zod.string(),
+    sku: zod.string().nullish(),
+    price: zod.number(),
+    stockQuantity: zod.number(),
+    active: zod.boolean(),
+    image: zod.string().nullish(),
+    category: zod
+      .object({
+        id: zod.string().nullish(),
+        name: zod.string().optional(),
+      })
+      .nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date().optional(),
+  }),
+});
+
+/**
+ * @summary Desativar produto (soft delete)
+ */
+export const DeleteEmpresaProductParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const DeleteEmpresaProductResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Ajustar estoque do produto
+ */
+export const AdjustEmpresaProductStockParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AdjustEmpresaProductStockBody = zod.object({
+  quantity: zod.number().min(1),
+  type: zod.enum(["entrada", "saida", "ajuste"]),
+  reason: zod.string().optional(),
+});
+
+export const AdjustEmpresaProductStockResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    product: zod.object({
+      id: zod.string(),
+      tenantId: zod.string().optional(),
+      categoryId: zod.string().nullish(),
+      name: zod.string(),
+      sku: zod.string().nullish(),
+      price: zod.number(),
+      stockQuantity: zod.number(),
+      active: zod.boolean(),
+      image: zod.string().nullish(),
+      category: zod
+        .object({
+          id: zod.string().nullish(),
+          name: zod.string().optional(),
+        })
+        .nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date().optional(),
+    }),
+    movement: zod.object({
+      id: zod.string(),
+      tenantId: zod.string(),
+      productId: zod.string(),
+      type: zod.enum(["entrada", "saida", "ajuste"]),
+      quantity: zod.number(),
+      quantityBefore: zod.number(),
+      quantityAfter: zod.number(),
+      reason: zod.string().nullish(),
+      createdBy: zod.string().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  }),
+});
+
+/**
+ * @summary Resumo do estoque da empresa
+ */
+export const GetEmpresaStockSummaryResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    total_products: zod.number(),
+    total_active: zod.number(),
+    low_stock: zod.number(),
+    out_of_stock: zod.number(),
+    total_stock_value: zod.number(),
+  }),
+});
+
+/**
+ * @summary Produtos com estoque baixo
+ */
+export const getEmpresaLowStockQueryThresholdDefault = 5;
+
+export const GetEmpresaLowStockQueryParams = zod.object({
+  threshold: zod.coerce
+    .number()
+    .default(getEmpresaLowStockQueryThresholdDefault),
+});
+
+export const GetEmpresaLowStockResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    products: zod.array(
+      zod.object({
+        id: zod.string(),
+        tenantId: zod.string().optional(),
+        categoryId: zod.string().nullish(),
+        name: zod.string(),
+        sku: zod.string().nullish(),
+        price: zod.number(),
+        stockQuantity: zod.number(),
+        active: zod.boolean(),
+        image: zod.string().nullish(),
+        category: zod
+          .object({
+            id: zod.string().nullish(),
+            name: zod.string().optional(),
+          })
+          .nullish(),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date().optional(),
+      }),
+    ),
+    total: zod.number(),
+    page: zod.number(),
+    limit: zod.number(),
+  }),
+});
+
+/**
+ * @summary Produtos da loja (público)
+ */
+export const ListLojaProductsParams = zod.object({
+  tenantSlug: zod.coerce.string(),
+});
+
+export const listLojaProductsQueryPageDefault = 1;
+export const listLojaProductsQueryLimitDefault = 20;
+
+export const ListLojaProductsQueryParams = zod.object({
+  page: zod.coerce.number().default(listLojaProductsQueryPageDefault),
+  limit: zod.coerce.number().default(listLojaProductsQueryLimitDefault),
+  category_id: zod.coerce.string().optional(),
+  search: zod.coerce.string().optional(),
+  order_by: zod.coerce.string().optional(),
+});
+
+export const ListLojaProductsResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    products: zod.array(
+      zod.object({
+        id: zod.string(),
+        name: zod.string(),
+        price: zod.number(),
+        stockQuantity: zod.number(),
+        image: zod.string().nullish(),
+        category: zod
+          .object({
+            id: zod.string().nullish(),
+            name: zod.string().optional(),
+          })
+          .nullish(),
+        createdAt: zod.coerce.date().optional(),
+      }),
+    ),
+    total: zod.number(),
+    page: zod.number(),
+    limit: zod.number(),
+  }),
+});
+
+/**
+ * @summary Detalhes do produto (público)
+ */
+export const GetLojaProductParams = zod.object({
+  tenantSlug: zod.coerce.string(),
+  productId: zod.coerce.string(),
+});
+
+export const GetLojaProductResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    id: zod.string(),
+    name: zod.string(),
+    description: zod.string().nullish(),
+    price: zod.number(),
+    stockQuantity: zod.number(),
+    images: zod.array(zod.string()),
+    category: zod
+      .object({
+        id: zod.string().nullish(),
+        name: zod.string().optional(),
+      })
+      .nullish(),
+  }),
+});
+
+/**
+ * @summary Categorias da loja (público)
+ */
+export const ListLojaCategoriesParams = zod.object({
+  tenantSlug: zod.coerce.string(),
+});
+
+export const ListLojaCategoriesResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      description: zod.string().nullish(),
+    }),
+  ),
+});
+
+/**
+ * @summary Registro de cliente na loja
+ */
+export const RegisterClienteParams = zod.object({
+  tenantSlug: zod.coerce.string(),
+});
+
+export const registerClienteBodyPasswordMin = 6;
+
+export const RegisterClienteBody = zod.object({
+  name: zod.string(),
+  email: zod.string().email(),
+  password: zod.string().min(registerClienteBodyPasswordMin),
+});
+
+/**
+ * @summary Login do cliente na loja
+ */
+export const LoginClienteParams = zod.object({
+  tenantSlug: zod.coerce.string(),
+});
+
+export const LoginClienteBody = zod.object({
+  email: zod.string().email(),
+  password: zod.string(),
+});
+
+export const LoginClienteResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    accessToken: zod.string(),
+    refreshToken: zod.string(),
+    user: zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      email: zod.string(),
+      role: zod.enum(["super_admin", "admin_empresa", "cliente"]),
+      tenantId: zod.string().nullish(),
+      active: zod.boolean(),
+      createdAt: zod.coerce.date(),
+    }),
+  }),
+});
+
+/**
+ * @summary Perfil do cliente logado
+ */
+export const GetClienteMeResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    id: zod.string(),
+    name: zod.string(),
+    email: zod.string(),
+    role: zod.enum(["super_admin", "admin_empresa", "cliente"]),
+    tenantId: zod.string().nullish(),
+    active: zod.boolean(),
+    createdAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Atualizar perfil do cliente
+ */
+export const updateClienteMeBodyPasswordMin = 6;
+
+export const UpdateClienteMeBody = zod.object({
+  name: zod.string().optional(),
+  password: zod.string().min(updateClienteMeBodyPasswordMin).optional(),
+  currentPassword: zod.string().optional(),
+});
+
+export const UpdateClienteMeResponse = zod.object({
+  success: zod.boolean(),
+  data: zod.object({
+    id: zod.string(),
+    name: zod.string(),
+    email: zod.string(),
+    role: zod.enum(["super_admin", "admin_empresa", "cliente"]),
+    tenantId: zod.string().nullish(),
+    active: zod.boolean(),
+    createdAt: zod.coerce.date(),
+  }),
+});

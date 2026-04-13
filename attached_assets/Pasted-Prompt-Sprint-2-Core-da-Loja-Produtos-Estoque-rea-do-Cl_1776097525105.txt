@@ -1,0 +1,310 @@
+Prompt — Sprint 2: Core da Loja (Produtos + Estoque + Área do Cliente)
+# SPRINT 2 — ERP SaaS Multi-tenant: Produtos, Estoque e Área do Cliente
+
+## CONTEXTO
+
+Sistema ERP SaaS multi-tenant já possui (Sprint 1 concluída):
+- Autenticação JWT com roles: super_admin, admin_empresa, cliente
+- Isolamento multi-tenant por tenant_id em todas as queries
+- Middleware authenticate + authorize + tenantScope
+- CRUD de empresas (tenants) pelo Super Admin
+- CRUD de usuários por empresa
+
+Esta sprint implementa o módulo de **Produtos/Estoque** (acessado pelo admin da empresa)
+e a **Área do Cliente** (loja pública de cada empresa).
+
+---
+
+## OBJETIVO DA SPRINT 2
+
+Ao final desta sprint, o sistema deve:
+1. Admin da empresa gerencia seus produtos com controle de estoque
+2. Cliente consegue se registrar na loja de uma empresa
+3. Cliente navega pelo catálogo de produtos da empresa
+4. Cliente visualiza detalhes de um produto
+5. Cada empresa enxerga apenas seus próprios produtos (tenant_id isolado)
+
+---
+
+## BANCO DE DADOS — NOVAS TABELAS
+
+### Tabela: `categories` (categorias de produtos)
+```sql
+CREATE TABLE categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name VARCHAR(255) NOT NULL,
+  description TEXT,
+  active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_categories_tenant ON categories(tenant_id);
+
+Tabela: products
+CREATE TABLE products (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  category_id UUID REFERENCES categories(id) ON DELETE SET NULL,
+  name VARCHAR(255) NOT NULL,
+  description TEXT,
+  price DECIMAL(10,2) NOT NULL CHECK (price >= 0),
+  stock_quantity INTEGER NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
+  sku VARCHAR(100),
+  images JSONB DEFAULT '[]',
+  active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(tenant_id, sku)
+);
+
+CREATE INDEX idx_products_tenant ON products(tenant_id);
+CREATE INDEX idx_products_tenant_active ON products(tenant_id, active);
+CREATE INDEX idx_products_category ON products(category_id);
+
+Tabela: stock_movements (histórico de movimentações)
+CREATE TABLE stock_movements (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  type VARCHAR(20) NOT NULL CHECK (type IN ('entrada', 'saida', 'ajuste')),
+  quantity INTEGER NOT NULL,
+  quantity_before INTEGER NOT NULL,
+  quantity_after INTEGER NOT NULL,
+  reason TEXT,
+  reference_id UUID,        -- futuro: order_id
+  reference_type VARCHAR(50), -- futuro: 'order'
+  created_by UUID REFERENCES users(id),
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_stock_movements_product ON stock_movements(product_id);
+CREATE INDEX idx_stock_movements_tenant ON stock_movements(tenant_id);
+
+FUNCIONALIDADES A IMPLEMENTAR
+1. Módulo Admin — Categorias
+Todas as rotas exigem role admin_empresa + tenant isolado.
+
+GET /api/empresa/categories
+
+Lista categorias da empresa logada
+Filtro: active=true|false
+Retorna: id, name, description, active, total_products (count)
+POST /api/empresa/categories
+
+Body: { name, description? }
+Valida: name obrigatório, único por tenant
+PATCH /api/empresa/categories/:id
+
+Atualiza name, description, active
+Valida que o id pertence ao tenant_id do usuário logado
+DELETE /api/empresa/categories/:id
+
+Soft delete (active = false)
+Se tiver produtos vinculados ativos, retornar erro com mensagem clara
+2. Módulo Admin — Produtos
+Todas as rotas exigem role admin_empresa + tenant isolado.
+
+GET /api/empresa/products
+
+Lista produtos da empresa com paginação (page, limit, padrão: 20)
+Filtros: category_id, active, search (busca em name e sku)
+Ordenação: name, price, stock_quantity, created_at
+Retorna: id, name, sku, price, stock_quantity, category, active, images[0]
+POST /api/empresa/products
+
+Body:
+{
+  "name": "string (obrigatório)",
+  "description": "string",
+  "price": "number (obrigatório, >= 0)",
+  "stock_quantity": "number (>= 0, padrão 0)",
+  "sku": "string (único por tenant)",
+  "category_id": "uuid",
+  "images": ["url1", "url2"],
+  "active": "boolean (padrão true)"
+}
+
+Ao criar com stock_quantity > 0, registrar movement do tipo entrada
+GET /api/empresa/products/:id
+
+Retorna produto completo + histórico de movimentações (últimas 20)
+Valida que pertence ao tenant
+PATCH /api/empresa/products/:id
+
+Atualiza qualquer campo exceto tenant_id
+NÃO atualiza stock_quantity diretamente — estoque só muda via ajuste
+DELETE /api/empresa/products/:id
+
+Soft delete (active = false)
+PATCH /api/empresa/products/:id/stock
+
+Rota exclusiva para ajuste de estoque
+Body: { quantity, type: 'entrada'|'saida'|'ajuste', reason? }
+Para saida: valida se há estoque suficiente, retorna erro se não
+Registra stock_movement automaticamente
+Atualiza stock_quantity de forma atômica (usar transaction no banco)
+Retorna produto atualizado + movimento registrado
+3. Módulo Admin — Dashboard de Estoque
+GET /api/empresa/stock/summary
+
+Retorna resumo do estoque da empresa:
+{
+  "total_products": 45,
+  "total_active": 40,
+  "low_stock": 8,        // produtos com stock_quantity <= 5
+  "out_of_stock": 3,     // produtos com stock_quantity = 0
+  "total_stock_value": 15420.50
+}
+
+GET /api/empresa/stock/low
+
+Lista produtos com estoque baixo (stock_quantity <= threshold, padrão: 5)
+Ordenado por stock_quantity ASC
+4. Módulo Cliente — Registro na Loja
+O cliente sempre se registra dentro do contexto de uma empresa (tenant).
+
+POST /api/loja/:tenantSlug/register
+
+Rota pública (sem autenticação)
+Valida que o tenant existe e está ativo
+Body: { name, email, password }
+Cria usuário com role cliente vinculado ao tenant
+Retorna access_token + refresh_token (já logado após registro)
+POST /api/loja/:tenantSlug/login
+
+Rota pública
+Autentica usuário validando que pertence ao tenant correto
+Retorna access_token + refresh_token
+GET /api/loja/me
+
+Autenticado (role: cliente)
+Retorna dados do perfil do cliente logado
+PATCH /api/loja/me
+
+Autenticado (role: cliente)
+Atualiza name e/ou password
+Para alterar senha: exigir senha atual
+5. Módulo Cliente — Catálogo da Loja
+Rotas públicas (sem autenticação) — exibem apenas produtos ativos.
+
+GET /api/loja/:tenantSlug/products
+
+Lista produtos ativos da empresa
+Paginação: page, limit (padrão: 20)
+Filtros: category_id, search (busca em name e description)
+Ordenação: name, price, created_at
+Retorna: id, name, price, stock_quantity, images[0], category
+Não expõe: sku, movimentações, dados internos
+GET /api/loja/:tenantSlug/products/:productId
+
+Detalhe do produto
+Retorna: id, name, description, price, stock_quantity, images, category
+Retorna 404 se produto inativo ou de outro tenant
+GET /api/loja/:tenantSlug/categories
+
+Lista categorias ativas da empresa
+Útil para filtros do lado do cliente
+REGRAS DE NEGÓCIO CRÍTICAS
+Isolamento: Todo acesso admin valida tenant_id = req.user.tenant_id
+Estoque nunca negativo: CHECK constraint no banco + validação na service
+Atomicidade: Ajuste de estoque em transaction (update product + insert movement)
+Loja pública: Rotas /api/loja/:tenantSlug/* não exigem token, mas filtram por slug
+SKU único por tenant: Não pode haver dois produtos com mesmo SKU na mesma empresa
+Preço: Armazenado em DECIMAL(10,2), nunca como float
+ESTRUTURA DE PASTAS — ADIÇÕES
+src/
+├── modules/
+│   ├── auth/          (já existe)
+│   ├── admin/         (já existe)
+│   ├── empresa/
+│   │   ├── categories/
+│   │   │   ├── categories.controller.ts
+│   │   │   ├── categories.service.ts
+│   │   │   └── categories.routes.ts
+│   │   ├── products/
+│   │   │   ├── products.controller.ts
+│   │   │   ├── products.service.ts
+│   │   │   └── products.routes.ts
+│   │   └── stock/
+│   │       ├── stock.controller.ts
+│   │       ├── stock.service.ts
+│   │       └── stock.routes.ts
+│   └── loja/
+│       ├── catalog/
+│       │   ├── catalog.controller.ts
+│       │   ├── catalog.service.ts
+│       │   └── catalog.routes.ts
+│       └── cliente/
+│           ├── cliente.controller.ts
+│           ├── cliente.service.ts
+│           └── cliente.routes.ts
+
+FRONTEND — TELAS DA SPRINT 2
+Painel Admin da Empresa
+/empresa/produtos — Listagem de Produtos
+
+Tabela com: imagem, nome, SKU, categoria, preço, estoque, status
+Filtros: busca por nome/SKU, filtro por categoria, filtro por status
+Badge colorido no estoque: verde (>5), amarelo (1-5), vermelho (0)
+Botões: Novo Produto, Editar, Desativar, Ajustar Estoque
+/empresa/produtos/novo e /empresa/produtos/:id/editar
+
+Formulário completo com todos os campos
+Upload de imagens (pode ser URL por enquanto)
+Select de categoria com opção de criar nova inline
+/empresa/produtos/:id/estoque — Modal ou página de ajuste
+
+Campos: tipo (entrada/saída/ajuste), quantidade, motivo
+Mostra estoque atual → estoque após ajuste (preview em tempo real)
+Histórico de movimentações em tabela abaixo
+/empresa/estoque — Dashboard de Estoque
+
+Cards: Total produtos, Estoque baixo, Sem estoque, Valor total
+Lista de produtos com estoque baixo em destaque
+/empresa/categorias — Gestão de Categorias
+
+Listagem simples com nome, total de produtos, status
+CRUD inline ou modal
+Área Pública da Loja
+/loja/:slug — Página inicial da loja
+
+Header com nome da empresa
+Grid de produtos com imagem, nome, preço, botão "Ver mais"
+Barra de busca e filtro por categoria
+/loja/:slug/produto/:id — Detalhe do produto
+
+Galeria de imagens
+Nome, descrição, preço
+Indicador de disponibilidade (Em estoque / Últimas unidades / Esgotado)
+Botão "Adicionar ao Carrinho" (desabilitado se sem estoque — implementado na Sprint 3)
+/loja/:slug/login e /loja/:slug/registro
+
+Formulários de login e registro do cliente
+Após login/registro: redireciona para /loja/:slug
+SEED DE DADOS PARA TESTE
+Adicionar ao seed existente:
+
+3 categorias para a empresa de teste: "Eletrônicos", "Vestuário", "Alimentos"
+10 produtos distribuídos entre as categorias
+3 produtos com estoque zerado
+2 produtos com estoque baixo (<=5)
+5 produtos com estoque normal (>10)
+1 usuário cliente vinculado à empresa de teste
+CRITÉRIOS DE ACEITE DA SPRINT 2
+ Admin cria, edita e desativa produtos
+ Admin gerencia categorias
+ Ajuste de estoque registra movement e atualiza produto em transaction atômica
+ Estoque nunca vai abaixo de zero (validação na service + constraint no banco)
+ Cliente se registra e loga via slug da empresa
+ Loja pública exibe apenas produtos ativos do tenant correto
+ Admin de uma empresa não acessa produtos de outra empresa
+ Dashboard de estoque retorna resumo correto
+ Rota pública de catálogo não expõe dados internos (SKU, movimentações)
+ Todas as queries filtram por tenant_id
+DEPENDÊNCIAS E COMPATIBILIDADE
+Reutilizar middleware authenticate, authorize e tenantScope da Sprint 1
+Reutilizar padrão de resposta: { success, data, message } e { success, error, code }
+Não alterar tabelas tenants e users já existentes
+Manter seeds da Sprint 1 (Super Admin + empresa teste + admin empresa)

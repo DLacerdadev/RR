@@ -11,8 +11,22 @@ import AdminDashboard from "@/pages/admin/dashboard";
 import AdminEmpresasList from "@/pages/admin/empresas/index";
 import AdminEmpresaNova from "@/pages/admin/empresas/nova";
 import AdminEmpresaDetalhes from "@/pages/admin/empresas/[id]";
+
+// Empresa Pages
 import EmpresaDashboard from "@/pages/empresa/dashboard";
+import EmpresaProdutos from "@/pages/empresa/produtos/index";
+import EmpresaProdutoNovo from "@/pages/empresa/produtos/novo";
+import EmpresaProdutoEditar from "@/pages/empresa/produtos/[id]/editar";
+import EmpresaProdutoEstoque from "@/pages/empresa/produtos/[id]/estoque";
+import EmpresaEstoque from "@/pages/empresa/estoque";
+import EmpresaCategorias from "@/pages/empresa/categorias";
+
+// Loja Pages
 import LojaDashboard from "@/pages/cliente/loja";
+import LojaPagina from "@/pages/loja/[slug]/index";
+import LojaProduto from "@/pages/loja/[slug]/produto/[id]";
+import LojaLogin from "@/pages/loja/[slug]/login";
+import LojaRegistro from "@/pages/loja/[slug]/registro";
 
 const queryClient = new QueryClient();
 
@@ -50,8 +64,44 @@ function Router() {
           <EmpresaDashboard />
         </ProtectedRoute>
       </Route>
+      <Route path="/empresa/produtos">
+        <ProtectedRoute roles={["admin_empresa"]}>
+          <EmpresaProdutos />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/empresa/produtos/novo">
+        <ProtectedRoute roles={["admin_empresa"]}>
+          <EmpresaProdutoNovo />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/empresa/produtos/:id/editar">
+        <ProtectedRoute roles={["admin_empresa"]}>
+          <EmpresaProdutoEditar />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/empresa/produtos/:id/estoque">
+        <ProtectedRoute roles={["admin_empresa"]}>
+          <EmpresaProdutoEstoque />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/empresa/estoque">
+        <ProtectedRoute roles={["admin_empresa"]}>
+          <EmpresaEstoque />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/empresa/categorias">
+        <ProtectedRoute roles={["admin_empresa"]}>
+          <EmpresaCategorias />
+        </ProtectedRoute>
+      </Route>
 
-      {/* Cliente Routes */}
+      {/* Cliente/Loja Public Routes */}
+      <Route path="/loja/:slug" component={LojaPagina} />
+      <Route path="/loja/:slug/produto/:id" component={LojaProduto} />
+      <Route path="/loja/:slug/login" component={LojaLogin} />
+      <Route path="/loja/:slug/registro" component={LojaRegistro} />
+      
+      {/* Legacy Cliente Route */}
       <Route path="/loja">
         <ProtectedRoute roles={["cliente"]}>
           <LojaDashboard />
