@@ -1,27 +1,27 @@
-import { useState, useEffect, useCallback } from "react";
-import { UserData, AuthResponseData } from "@workspace/api-client-react/src/generated/api.schemas";
+import { useState, useCallback } from "react";
+import type { UserData, AuthResponseData } from "@workspace/api-client-react";
 import { useLocation } from "wouter";
 
+// Lê do localStorage de forma síncrona para evitar flash de redirect
+function getStoredUser(): UserData | null {
+  const stored = localStorage.getItem("erp_user");
+  if (!stored) return null;
+  try {
+    return JSON.parse(stored) as UserData;
+  } catch {
+    return null;
+  }
+}
+
+function getStoredToken(): string | null {
+  return localStorage.getItem("erp_access_token");
+}
+
 export function useAuth() {
-  const [user, setUser] = useState<UserData | null>(null);
-  const [token, setToken] = useState<string | null>(null);
+  // Inicialização síncrona: evita o piscar de redirect no primeiro render
+  const [user, setUser] = useState<UserData | null>(getStoredUser);
+  const [token, setToken] = useState<string | null>(getStoredToken);
   const [, setLocation] = useLocation();
-
-  useEffect(() => {
-    const storedToken = localStorage.getItem("erp_access_token");
-    const storedUser = localStorage.getItem("erp_user");
-
-    if (storedToken) {
-      setToken(storedToken);
-    }
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch (e) {
-        console.error("Failed to parse stored user", e);
-      }
-    }
-  }, []);
 
   const login = useCallback((data: AuthResponseData) => {
     localStorage.setItem("erp_access_token", data.accessToken);
