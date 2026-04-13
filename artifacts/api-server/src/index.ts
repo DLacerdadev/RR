@@ -1,5 +1,6 @@
-import app from "./app";
-import { logger } from "./lib/logger";
+import app from "./app.js";
+import { logger } from "./lib/logger.js";
+import { runSeed } from "./seed.js";
 
 const rawPort = process.env["PORT"];
 
@@ -15,11 +16,19 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, (err) => {
+app.listen(port, async (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
     process.exit(1);
   }
 
   logger.info({ port }, "Server listening");
+
+  // Roda o seed inicial na inicialização
+  try {
+    await runSeed();
+    logger.info("Seed inicial executado com sucesso");
+  } catch (seedErr) {
+    logger.error({ err: seedErr }, "Erro ao executar seed inicial");
+  }
 });
