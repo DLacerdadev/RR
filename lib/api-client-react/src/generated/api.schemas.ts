@@ -51,6 +51,7 @@ export interface UserData {
   email: string;
   role: UserDataRole;
   tenantId?: string | null;
+  tenantSlug?: string | null;
   active: boolean;
   createdAt: string;
 }

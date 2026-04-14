@@ -61,7 +61,7 @@ export async function registerUser(data: {
   expiresAt.setDate(expiresAt.getDate() + 7);
   await db.insert(refreshTokensTable).values({ userId: user.id, token: refreshToken, expiresAt });
 
-  return { accessToken, refreshToken, user: userToPublic(user) };
+  return { accessToken, refreshToken, user: { ...userToPublic(user), tenantSlug: tenant.slug } };
 }
 
 export async function loginUser(email: string, password: string) {
@@ -87,7 +87,17 @@ export async function loginUser(email: string, password: string) {
   expiresAt.setDate(expiresAt.getDate() + 7);
   await db.insert(refreshTokensTable).values({ userId: user.id, token: refreshToken, expiresAt });
 
-  return { accessToken, refreshToken, user: userToPublic(user) };
+  // Inclui tenantSlug para clientes (necessário para redirecionamento no frontend)
+  let tenantSlug: string | undefined;
+  if (user.tenantId) {
+    const [tenant] = await db
+      .select({ slug: tenantsTable.slug })
+      .from(tenantsTable)
+      .where(eq(tenantsTable.id, user.tenantId));
+    tenantSlug = tenant?.slug;
+  }
+
+  return { accessToken, refreshToken, user: { ...userToPublic(user), tenantSlug } };
 }
 
 export async function refreshAccessToken(token: string) {

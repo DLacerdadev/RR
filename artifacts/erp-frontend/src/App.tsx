@@ -25,7 +25,6 @@ import EmpresaPedidos from "@/pages/empresa/pedidos/index";
 import EmpresaPedidoDetalhe from "@/pages/empresa/pedidos/[orderId]";
 
 // Loja Pages
-import LojaDashboard from "@/pages/cliente/loja";
 import LojaPagina from "@/pages/loja/[slug]/index";
 import LojaProduto from "@/pages/loja/[slug]/produto/[id]";
 import LojaLogin from "@/pages/loja/[slug]/login";
@@ -119,13 +118,6 @@ function Router() {
       <Route path="/loja/:slug/login" component={LojaLogin} />
       <Route path="/loja/:slug/registro" component={LojaRegistro} />
       <Route path="/loja/:slug" component={LojaPagina} />
-
-      {/* Legacy Cliente Route */}
-      <Route path="/loja">
-        <ProtectedRoute roles={["cliente"]}>
-          <LojaDashboard />
-        </ProtectedRoute>
-      </Route>
 
       <Route component={NotFound} />
     </Switch>

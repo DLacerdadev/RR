@@ -1363,6 +1363,9 @@ components:
         tenantId:
           type: string
           nullable: true
+        tenantSlug:
+          type: string
+          nullable: true
         active:
           type: boolean
         createdAt:

@@ -51,7 +51,8 @@ export default function LoginPage() {
         } else if (response.data.user.role === "admin_empresa") {
           setLocation("/empresa/dashboard");
         } else {
-          setLocation("/loja");
+          const slug = response.data.user.tenantSlug;
+          setLocation(slug ? `/loja/${slug}` : "/loja");
         }
       }
     } catch (error: any) {
