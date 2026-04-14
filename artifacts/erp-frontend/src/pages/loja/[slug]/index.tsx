@@ -6,16 +6,13 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Search, ShoppingBag, User } from "lucide-react";
+import { Search } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAuth } from "@/hooks/use-auth";
-import { useCart } from "@/hooks/use-cart";
+import { LojaHeader } from "@/components/loja-header";
 
 export default function LojaPagina() {
   const params = useParams();
   const slug = params.slug as string;
-  const { user } = useAuth();
-  const { totalItems } = useCart();
   
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("all");
@@ -44,34 +41,7 @@ export default function LojaPagina() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAFA]">
-      <header className="bg-white border-b sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="font-serif text-xl font-bold tracking-tight">
-            {slug.toUpperCase()}
-          </div>
-          <div className="flex items-center gap-4">
-            {user && user.role === "cliente" ? (
-              <Button variant="ghost" className="rounded-full">
-                <User className="mr-2 h-4 w-4" /> {user.name}
-              </Button>
-            ) : (
-              <Link href={`/loja/${slug}/login`}>
-                <Button variant="ghost" className="rounded-full">Entrar</Button>
-              </Link>
-            )}
-            <Link href={`/loja/${slug}/carrinho`}>
-              <Button variant="outline" size="icon" className="rounded-full relative">
-                <ShoppingBag className="h-4 w-4" />
-                {totalItems > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-primary text-white text-[10px] font-bold px-1">
-                    {totalItems}
-                  </span>
-                )}
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </header>
+      <LojaHeader slug={slug} />
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 py-12">
         <div className="text-center mb-12">

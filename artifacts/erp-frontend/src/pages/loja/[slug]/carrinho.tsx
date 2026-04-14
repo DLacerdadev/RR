@@ -1,18 +1,17 @@
 import { useParams, Link, useLocation } from "wouter";
 import { useCart } from "@/hooks/use-cart";
-import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { ShoppingBag, Trash2, ArrowLeft, AlertTriangle, ShoppingCart, User } from "lucide-react";
+import { Trash2, ArrowLeft, AlertTriangle, ShoppingCart } from "lucide-react";
 import { useState } from "react";
+import { LojaHeader } from "@/components/loja-header";
 
 export default function LojaCarrinho() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
-  const { user } = useAuth();
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const { cartData, isLoading, updateItem, removeItem, clearCart, checkout } = useCart();
@@ -43,34 +42,7 @@ export default function LojaCarrinho() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAFA]">
-      <header className="bg-white border-b sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link href={`/loja/${slug}`}>
-            <div className="font-serif text-xl font-bold tracking-tight hover:opacity-80 transition-opacity">
-              {slug.toUpperCase()}
-            </div>
-          </Link>
-          <div className="flex items-center gap-4">
-            {user && user.role === "cliente" ? (
-              <Button variant="ghost" className="rounded-full text-sm">
-                <User className="mr-2 h-4 w-4" /> {user.name}
-              </Button>
-            ) : (
-              <Link href={`/loja/${slug}/login`}>
-                <Button variant="ghost" className="rounded-full">Entrar</Button>
-              </Link>
-            )}
-            <Button variant="outline" size="icon" className="rounded-full relative bg-slate-900 text-white border-slate-900">
-              <ShoppingBag className="h-4 w-4" />
-              {(cart?.total_items ?? 0) > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 h-4.5 w-4.5 min-w-[18px] flex items-center justify-center rounded-full bg-primary text-white text-[10px] font-bold px-1">
-                  {cart?.total_items}
-                </span>
-              )}
-            </Button>
-          </div>
-        </div>
-      </header>
+      <LojaHeader slug={slug} />
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 py-10">
         <Link href={`/loja/${slug}`}>

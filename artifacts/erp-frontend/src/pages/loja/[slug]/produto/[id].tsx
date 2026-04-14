@@ -2,12 +2,13 @@ import { useParams, Link, useLocation } from "wouter";
 import { useGetLojaProduct } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, ShoppingBag, Truck, ShieldCheck, User, ShoppingCart } from "lucide-react";
+import { ArrowLeft, Truck, ShieldCheck, ShoppingCart } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import { useCart } from "@/hooks/use-cart";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
+import { LojaHeader } from "@/components/loja-header";
 
 export default function LojaProduto() {
   const params = useParams();
@@ -71,36 +72,7 @@ export default function LojaProduto() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAFA]">
-      <header className="bg-white border-b sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link href={`/loja/${slug}`}>
-            <div className="font-serif text-xl font-bold tracking-tight hover:opacity-80 transition-opacity">
-              {slug.toUpperCase()}
-            </div>
-          </Link>
-          <div className="flex items-center gap-4">
-            {user && user.role === "cliente" ? (
-              <Button variant="ghost" className="rounded-full">
-                <User className="mr-2 h-4 w-4" /> {user.name}
-              </Button>
-            ) : (
-              <Link href={`/loja/${slug}/login`}>
-                <Button variant="ghost" className="rounded-full">Entrar</Button>
-              </Link>
-            )}
-            <Link href={`/loja/${slug}/carrinho`}>
-              <Button variant="outline" size="icon" className="rounded-full relative">
-                <ShoppingBag className="h-4 w-4" />
-                {totalItems > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-primary text-white text-[10px] font-bold px-1">
-                    {totalItems}
-                  </span>
-                )}
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </header>
+      <LojaHeader slug={slug} />
 
       <main className="flex-1 max-w-6xl mx-auto w-full px-4 py-12">
         <Link href={`/loja/${slug}`}>
