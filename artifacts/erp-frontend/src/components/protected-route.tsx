@@ -19,7 +19,9 @@ export function ProtectedRoute({
     // Redirect to their respective dashboards if they don't have access
     if (user.role === "super_admin") return <Redirect to="/admin/dashboard" />;
     if (user.role === "admin_empresa") return <Redirect to="/empresa/dashboard" />;
-    if (user.role === "cliente") return <Redirect to="/loja" />;
+    if (user.role === "cliente") {
+      return <Redirect to={user.tenantSlug ? `/loja/${user.tenantSlug}` : "/login"} />;
+    }
     
     return <Redirect to="/login" />;
   }

@@ -52,7 +52,7 @@ export default function LoginPage() {
           setLocation("/empresa/dashboard");
         } else {
           const slug = response.data.user.tenantSlug;
-          setLocation(slug ? `/loja/${slug}` : "/loja");
+          setLocation(slug ? `/loja/${slug}` : "/login");
         }
       }
     } catch (error: any) {
